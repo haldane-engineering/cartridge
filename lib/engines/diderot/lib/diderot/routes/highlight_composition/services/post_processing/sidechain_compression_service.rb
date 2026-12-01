@@ -23,7 +23,7 @@ module Diderot
                 _, err, status = exec(<<-cmd.chomp,
                   ffmpeg -i #{@source} -stream_loop -1 -i #{audio_path} -filter_complex#{" "}
                   "[0:a]volume=0.15[a0];[1:a]volume=1.0[a1];[a0][a1]amix=inputs=2:duration=first[aout]"#{" "}
-                  -map 0:v:0 -map "[aout]" -c:v copy -c:a aac #{@audio}"
+                  -map 0:v:0 -map "[aout]" -c:v copy -c:a aac #{@audio_path}"
                 cmd
                                      )
                 return context.fail!(errors: [err]) unless status

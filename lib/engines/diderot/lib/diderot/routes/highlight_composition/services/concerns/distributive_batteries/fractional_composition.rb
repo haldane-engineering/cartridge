@@ -17,7 +17,7 @@ module Diderot
                 # create a fractions folder, it should contain fraction_count number of folders.
                 # at the end of the partitioning -> we should have the folder containing the manifest.txt
                 # list of relevant fragments and an out.mp4 (which is the composed video).
-                provider, directory_path, game = options.values_at(*%i(provider directory_path game))
+                provider, directory_path, game = options.values_at(*%i(provider dir_path game))
                 FileUtils.mkdir_p("#{directory_path}/fractions")
                 quotient = (fragments.size / provider.game_clock_attributes[:fraction_count]).round
 
@@ -52,11 +52,6 @@ module Diderot
               end
 
               def apply_sidechain_compression?(options) = options.fetch(:apply_sidechain_compression, false)
-            end
-
-            module FractionalDistribution
-              def distribute_fractions!(channel)
-              end
             end
           end
         end

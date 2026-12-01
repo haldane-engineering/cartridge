@@ -13,9 +13,10 @@ module Diderot
 
           # @param [::Diderot::Nba::Game] game
           # @param [::Diderot::Providers::Sportsradar::NBA] provider
-          def initialize(game:, provider:)
+          def initialize(game:, provider:, opts:)
             @game = game
             @provider = provider
+            @opts = opts
           end
 
           def call
@@ -31,17 +32,14 @@ module Diderot
               ctx = ::Diderot::Routes::HighlightComposition::Services::GameFragmentExtractionService.call(**extract_args)
               return context.fail!(error: ctx.errors.first) unless ctx.success?
 
-              highlight_generation_args = { fragment_class: Fragment, game_logs:, timestamps: ctx.payload }
               # preselect the events: the preselection should return a list of Fragment objects
               # for nba highlights, I imagine we add a padding: 10 seconds after the previous event.
               # and 5 seconds into the next. These numbers should be configurable.
               # The current implementation naively adds 5 seconds pre and 3 seconds post event, which might work for now
               # but to make the highlights more fleshy, I imagine we want to change this. TODO: Add padding to start and end
               # each fragment
+              highlight_generation_args = { fragment_class: Fragment, game_logs:, timestamps: ctx.payload }
               fragments = @provider.generate_highlight_fragments(**highlight_generation_args).select(&:success?).each do |fragment|
-                # see notes on the various options here
-                # https://www.baeldung.com/linux/ffmpeg-cutting-videos
-                # https://medium.com/@taylorjdawson/splitting-a-video-with-ffmpeg-the-great-mystical-magical-video-tool-%EF%B8%8F-1b31385221bd
                 cmd = <<~cmd
                   ffmpeg -i '#{source_file}' -ss '#{fragment.start}' -t '#{fragment.duration_in_seconds}' \
                    -map 0 -c:v libx264 -b:v 3M -c:a aac -ar 44100 -ac 2 -crf 22 \
@@ -53,18 +51,14 @@ module Diderot
                 fragment.set(success: status.success?, output:)
               end
 
-              manifest_path = "#{dir_path}/manifest.txt"
-              manifest_txt = fragments.filter(&:success?).each_with_index.reduce('', &->(sum, (fragment, index)) {
-                sum += "#{index.zero? ? "" : "\n"} file #{chunks_dir.first}/#{fragment.slug}.mp4"
-                sum
-              })
-              File.write(manifest_path, manifest_txt)
-              FileUtils.mkdir_p("#{dir_path}/dest/")
-              f_path = "#{dir_path}/dest/#{game.full_identifier}"
-              _, err, status = py_exec("ffmpeg -f concat -safe 0 -i #{manifest_path} -map 0 -c copy '#{f_path}.mp4'")
-              return context.fail!(error: ReplayCompositionError.new(err)) unless status.success?
+              composition_args = { game:, dir_path:, chunks_dir:, provider: @provider }
+              _, err, status = if @opts[:fractional_composition]
+                execute_fractional_composition!(fragments, **composition_args)
+              else
+                execute_complete_composition!(fragments, **composition_args)
+              end
 
-              succeed(@game.id)
+              status.success? ? context.succeed(@game.id) : context.fail!(error: ReplayCompositionError.new(err))
             end
           end
 
@@ -74,6 +68,27 @@ module Diderot
 
           def list_contained_files(dir_path)
             Find.find(dir_path).select(&->(path) { File.file?(path) })
+          end
+
+          def execute_complete_composition!(fragments, dir_path:, chunks_dir:)
+            manifest_path = "#{dir_path}/manifest.txt"
+            manifest_txt = fragments.filter(&:success?).each_with_index.reduce('', &->(sum, (fragment, index)) {
+              sum += "#{index.zero? ? "" : "\n"} file #{chunks_dir.first}/#{fragment.slug}.mp4"
+              sum
+            })
+            File.write(manifest_path, manifest_txt)
+            FileUtils.mkdir_p("#{dir_path}/dest/")
+            f_path = "#{dir_path}/dest/#{game.full_identifier}"
+            _, err, _ = py_exec("ffmpeg -f concat -safe 0 -i #{manifest_path} -map 0 -c copy '#{f_path}.mp4'")
+
+            err
+          end
+
+          def execute_fractional_composition!(fragments, **opts)
+            ::Concerns::DistributiveBatteries::FractionalComposition.new.compose_fractally!(
+              fragments,
+              **opts.merge(**@opts.slice(*%i(apply_sidechain_compression))),
+            )
           end
 
           class ReplayCompositionError < StandardError; end

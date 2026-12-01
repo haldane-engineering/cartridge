@@ -3,6 +3,13 @@
 module Diderot
   module Providers
     class Base
+      def distribution_parameters_from_game(*args)
+        raise NotImplementedError
+      end
+
+      def generate_highlight_fragments(*args)
+        raise NotImplementedError
+      end
     end
   end
 end

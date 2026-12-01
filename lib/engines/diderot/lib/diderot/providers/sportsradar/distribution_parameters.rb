@@ -1,0 +1,85 @@
+# frozen_string_literal: true
+
+module Diderot
+  module Providers
+    module Sportsradar
+      module DistributionParameters
+        module Youtube
+          YT_KEYS = %i(file_path thumbnail_path title description category keywords privacy_status).freeze
+
+          class << self
+            def game_specific_keys = %i(file_path thumbnail_path title description)
+            def league_specific_keys = Youtube::YT_KEYS - game_specific_keys
+            def name = :youtube
+
+            def intersectional_parameters_for(game)
+              game = ::Nba::Distributions::Youtube::GameDecorator.decorate(game)
+              Youtube.league_specific_keys.index_with(&->(key) {
+                game.league.metadata.fetch("distributions.youtube.#{key}", [])
+              }).merge(
+                thumbnail_path: "#{game.assets_directory}/cover.jpg",
+                description:    game.description,
+                keywords:       [
+                  *game.league.metadata.fetch('distributions.youtube.keywords', []),
+                  *game.keywords,
+                ].join(', '),
+              )
+            end
+          end
+
+          Fractional = Struct.new(*YT_KEYS, keyword_init: true) do
+            class << self
+              FRACTIONAL_FRAGMENT_TITLE = 'Playback'
+
+              def extract!(game, provider)
+                [1..provider.game_clock_attributes[:fraction_count]].map do |fraction|
+                  params = Youtube.intersectional_parameters_for(game).merge(
+                    title: title_components(game, fraction),
+                    file_path: output_path_for(game, fraction),
+                  )
+                  new(**params)
+                end
+              end
+
+              def title_components(game:, fraction:, provider:)
+                # composed title - Playback 1H: Detroit Pistons vs Washington Wizards | November 3rd, 2026
+                [
+                  game.metadata.fetch('fractional_context_title', FRACTIONAL_FRAGMENT_TITLE),
+                  "#{fraction}#{provider.game_clock_attributes[:fraction_label]} ", # 1H, 4Q, 2Q e.t.c
+                  ':',
+                  game.participants.map(&:full_name).join(' vs '),
+                  '|',
+                  game.scheduled_at.strftime('%B %-d, %Y'),
+                ]
+              end
+
+              def output_path_for(game, fraction)
+                "#{game.assets_directory}/fractions/#{fraction}/dest/#{game.full_identifier}"
+              end
+            end
+          end
+
+          Holistic = Struct.new(*YT_KEYS, keyword_init: true) do
+            class << self
+              def title_components(game)
+                [
+                  game.participants.map(&:full_name).join(' vs '),
+                  game.metadata['special_context_title'], # e.g Nba finals will have special context 'Nba Finals Game 1'
+                  "| #{game.scheduled_at.strftime("%B %-d, %Y")}",
+                ].join(' ')
+              end
+
+              def extract!(game, _)
+                params = Youtube.intersectional_parameters_for(game).merge(
+                  file_path: game.output_video_path,
+                  title: title_components(game),
+                )
+                [new(**params)]
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+end
