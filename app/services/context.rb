@@ -73,10 +73,3 @@ class Context
     @errors = []
   end
 end
-
-Diderot::Routes::HighlightComposition::Services::ReplayCompositionService.call(
-  game: Diderot::Nba::Game.find(54),
-  provider: Diderot::Providers::Sportsradar::Nba.new,
-  fractional_composition: true,
-  apply_sidechain_compression: true,
-)

@@ -155,10 +155,14 @@ module Diderot
         # @param [Hash] options - contains fractional conf and channel settings
         # @return [Array<Hash>] - returns an array of distribution parameters
         def distribution_parameters_from_game(game, **opts)
-          channel, fractional_dist = opts.values_at(*%i(channel fractional_distribution))
+          # composition
+          composition_keys = %i(channel fractional_distribution)
+          channel, fractional_dist = opts.values_at(*composition_keys)
+          composition_keys.each { opts.delete(_1) }
+
           if youtube_distribution?(channel)
-            distribution_mod = fractional_dist ? DistributionParameters::Youtube::Fractional : DistribuitionParameters::Youtube::Holistic
-            distribution_mod::Youtube.extract!(game)
+            distribution_mod = fractional_dist ? DistributionParameters::Youtube::Fractional : DistributionParameters::Youtube::Holistic
+            distribution_mod.extract!(game, **opts.merge(provider: self))
           end
         end
 

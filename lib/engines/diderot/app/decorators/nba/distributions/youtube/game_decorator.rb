@@ -25,9 +25,8 @@ module Nba
           @description ||= <<~STR.chomp
             #{preamble_tags.join(", ")}
 
-            #{full_identifier.gsub("-", " ")}.
-
-            Experimental workflow orchestration by https://haldaneengineering.com
+            Experimental workflow orchestration with Malleable shared-state.
+            by https://haldaneengineering.com
 
             #{COPYRIGHT_DISCLAIMER}
           STR
@@ -36,7 +35,7 @@ module Nba
         private
 
         def preamble_tags
-          @preamble_tags ||= ['#NBA', *participants.map(&->(team) { "##{team.name}" })]
+          @preamble_tags ||= [*participants.map(&->(team) { "##{team.name}" })]
         end
       end
     end

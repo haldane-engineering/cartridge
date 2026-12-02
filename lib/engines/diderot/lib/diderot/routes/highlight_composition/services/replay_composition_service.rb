@@ -41,19 +41,18 @@ module Diderot
               # each fragment
               highlight_generation_args = { fragment_class: Fragment, game_logs:, timestamps: ctx.payload }
               fragments = @provider.generate_highlight_fragments(**highlight_generation_args).select(&:success?).each do |fragment|
-                # cmd = <<~cmd
-                #   ffmpeg -i '#{source_file}' -ss '#{fragment.start}' -t '#{fragment.duration_in_seconds}' \
-                #    -map 0 -c:v libx264 -b:v 3M -c:a aac -ar 44100 -ac 2 -crf 22 \
-                #   -async 1 '#{chunks_dir.first}/#{fragment.slug}.mp4'
-                # cmd
-                # output, err, status = py_exec(cmd)
-                # raise ReplayCompositionError.new, err unless status.success?
+                cmd = <<~cmd
+                  ffmpeg -i '#{source_file}' -ss '#{fragment.start}' -t '#{fragment.duration_in_seconds}' \
+                   -map 0 -c:v libx264 -b:v 3M -c:a aac -ar 44100 -ac 2 -crf 22 \
+                  -async 1 '#{chunks_dir.first}/#{fragment.slug}.mp4'
+                cmd
+                output, err, status = py_exec(cmd)
+                raise ReplayCompositionError.new, err unless status.success?
 
-                # fragment.set(success: status.success?, output:)
+                fragment.set(success: status.success?, output:)
               end
 
               composition_args = { game:, dir_path:, chunks_dir:, provider: @provider }
-
               err = if @opts[:fractional_composition]
                 execute_fractional_composition!(fragments, **composition_args)
               else

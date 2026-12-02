@@ -18,7 +18,6 @@ class BaseService
   end
 
   # Executes the service logic. Must be implemented in subclasses.
-  # z
   # @raise [NotImplementedError] When not implemented in a subclass.
   def call
     raise NotImplementedError

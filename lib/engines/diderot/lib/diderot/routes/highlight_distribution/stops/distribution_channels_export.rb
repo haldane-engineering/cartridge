@@ -19,7 +19,7 @@ module Diderot
               ->(_, _) {
                 provider.distribution_channels.each do |channel|
                   _, _ = provider.distribution_parameters_from_game(game, channel:)
-                  Processes::DistributionChannelDispatch.spawn!(game, channel, provider)
+                  Processes::DistributionChannelDispatch.spawn!(game, channel, provider, **route.context.parameters)
                 rescue Processes::DistributionChannelDispatch::ResourceUploadError => err
                   halt!(:video_distribution_error, err)
                 end

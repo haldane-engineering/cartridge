@@ -20,7 +20,6 @@ module Diderot
                 thumbnail_path: "#{game.assets_directory}/cover.jpg",
                 description:    game.description,
                 keywords:       [
-                  *game.league.metadata.fetch('distributions.youtube.keywords', []),
                   *game.keywords,
                 ].join(', '),
               )
@@ -31,11 +30,11 @@ module Diderot
             class << self
               FRACTIONAL_FRAGMENT_TITLE = 'Playback'
 
-              def extract!(game, provider)
-                [1..provider.composition_attributes[:fraction_count]].map do |fraction|
+              def extract!(game, provider:, apply_sidechain_compression:)
+                [*(1..provider.composition_attributes[:fraction_count])].map do |fraction|
                   params = Youtube.intersectional_parameters_for(game).merge(
-                    title: title_components(game, fraction),
-                    file_path: output_path_for(game, fraction),
+                    title: title_components(game:, fraction:, provider:).join(' '),
+                    file_path: output_path_for(game, fraction, apply_sidechain_compression:),
                   )
                   new(**params)
                 end
@@ -45,16 +44,16 @@ module Diderot
                 # composed title - Playback 1H: Detroit Pistons vs Washington Wizards | November 3rd, 2026
                 [
                   game.metadata.fetch('fractional_context_title', FRACTIONAL_FRAGMENT_TITLE),
-                  "#{fraction}#{provider.composition_attributes[:fraction_label]} ", # 1H, 4Q, 2Q e.t.c
-                  ':',
+                  "#{fraction}#{provider.composition_attributes[:fraction_label]}:", # 1H, 4Q, 2Q e.t.c
                   game.participants.map(&:full_name).join(' vs '),
                   '|',
                   game.scheduled_at.strftime('%B %-d, %Y'),
                 ]
               end
 
-              def output_path_for(game, fraction)
-                "#{game.assets_directory}/fractions/#{fraction}/dest/#{game.full_identifier}.mp4"
+              def output_path_for(game, fraction, apply_sidechain_compression:)
+                leaf_node = apply_sidechain_compression ? 'compressed.mp4' : "#{game.full_identifier}.mp4"
+                "#{game.assets_directory}/fractions/#{fraction}/dest/#{leaf_node}"
               end
             end
           end
