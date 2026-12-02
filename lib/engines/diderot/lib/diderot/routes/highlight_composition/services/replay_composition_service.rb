@@ -49,18 +49,18 @@ module Diderot
                 # output, err, status = py_exec(cmd)
                 # raise ReplayCompositionError.new, err unless status.success?
 
-                fragment.set(success: status.success?, output:)
+                # fragment.set(success: status.success?, output:)
               end
 
               composition_args = { game:, dir_path:, chunks_dir:, provider: @provider }
 
-              _, err, status = if @opts[:fractional_composition]
+              err = if @opts[:fractional_composition]
                 execute_fractional_composition!(fragments, **composition_args)
               else
                 execute_complete_composition!(fragments, **composition_args)
               end
 
-              status.success? ? context.succeed(@game.id) : context.fail!(error: ReplayCompositionError.new(err))
+              err ? context.succeed(@game.id) : context.fail!(error: ReplayCompositionError.new(err))
             end
           end
 
@@ -87,7 +87,7 @@ module Diderot
           end
 
           def execute_fractional_composition!(fragments, **opts)
-            ::Concerns::DistributiveBatteries::FractionalComposition.new.compose_fractally!(
+            Concerns::DistributiveBatteries::FractionalComposition.compose!(
               fragments,
               **opts.merge(**@opts.slice(*%i(apply_sidechain_compression))),
             )

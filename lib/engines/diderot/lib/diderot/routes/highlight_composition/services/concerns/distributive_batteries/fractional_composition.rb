@@ -2,16 +2,18 @@
 
 module Diderot
   module Routes
-    module HighlighComposition
+    module HighlightComposition
       module Services
         module Concerns
           module DistributiveBatteries
-            module FractionalComposition
+            class FractionalComposition < BaseService
               include Diderot::Concerns::CommandTools::Python
+
+              def self.compose!(fragments, **opts) = new.compose!(fragments, **opts)
 
               # @param [Array<::ReplayCompositionService::Fragment>] fragments list of fragments for the video
               # @param [::Diderot::Providers::Base] provider - standard provider
-              def compose_fractally!(fragments, **options)
+              def compose!(fragments, **options)
                 # Get the total number of videos -> find the number of fractions for the provider
                 # split the list of fragments into the quotient of (total_no_of_videos / fraction_count)
                 # create a fractions folder, it should contain fraction_count number of folders.
@@ -25,30 +27,37 @@ module Diderot
                 # I'd argue that the oversight is trivial since we end up distributing a continuous stream.-
                 fragments.each_slice(quotient).map.with_index do |fragments, index|
                   group_directory = "#{directory_path}/fractions/#{index + 1}"
-                  FileUtils.mkdirp(group_directory)
-                  manifest_path = write_fragments_manifest!(group_directory, fragments)
+                  fragments_directory = Rails.root.join("#{directory_path}/fragments").to_s
+                  FileUtils.mkdir_p(group_directory)
+                  manifest_path = write_fragments_manifest!(fragments, group_directory, fragments_directory)
 
                   output_directory = "#{group_directory}/dest"
                   FileUtils.mkdir_p(output_directory)
-                  output_path = "#{output_directory}/#{game.full_identifier}"
-                  _, err, status = py_exec("ffmpeg -f concat -safe 0 -i #{manifest_path} -map 0 -c copy '#{output_path}.mp4'")
-                  raise err unless status.success?
+                  output_path = "#{output_directory}/#{game.full_identifier}.mp4"
+                  _, err, status = py_exec("ffmpeg -f concat -safe 0 -i #{manifest_path} -map 0 -c copy '#{output_path}'")
+                  return err unless status.success?
 
-                  PostProcessing::SidechainCompressionService.call(output_path) if apply_sidechain_compression?(options)
-                  output_path
+                  apply_sidechain_compression!(output_path, output_directory) if apply_sidechain_compression?(options)
                 end
               end
 
               private
 
-              def write_fragments_manifest!(directory, fragments)
-                manifest_path = "#{directory}/manifest.txt"
+              def write_fragments_manifest!(fragments, manifest_directory, fragments_directory)
+                manifest_path = "#{manifest_directory}/manifest.txt"
                 manifest_txt = fragments.filter(&:success?).each_with_index.reduce('', &->(sum, (fragment, index)) {
-                  sum += "#{index.zero? ? "" : "\n"} file #{directory}/#{fragment.slug}.mp4"
+                  sum += "#{index.zero? ? "" : "\n"} file #{fragments_directory}/#{fragment.slug}.mp4"
                   sum
                 })
                 File.write(manifest_path, manifest_txt)
                 manifest_path
+              end
+
+              def apply_sidechain_compression!(output_path, output_directory)
+                PostProcessing::SidechainCompressionService.call(
+                  output_path,
+                  output_directory,
+                )
               end
 
               def apply_sidechain_compression?(options) = options.fetch(:apply_sidechain_compression, false)

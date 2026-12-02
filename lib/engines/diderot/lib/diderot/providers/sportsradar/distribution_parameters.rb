@@ -54,7 +54,7 @@ module Diderot
               end
 
               def output_path_for(game, fraction)
-                "#{game.assets_directory}/fractions/#{fraction}/dest/#{game.full_identifier}"
+                "#{game.assets_directory}/fractions/#{fraction}/dest/#{game.full_identifier}.mp4"
               end
             end
           end

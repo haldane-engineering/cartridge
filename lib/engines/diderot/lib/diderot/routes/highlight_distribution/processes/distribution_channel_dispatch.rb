@@ -21,7 +21,7 @@ module Diderot
               distribution_parameter_groups = provider.distribution_parameters_from_game(
                 @game,
                 channel:,
-                fractional: route.context.parameters[:fractional_distribution],
+                fractional_distribution: route.context.parameters[:fractional_distribution],
               )
               distribution_parameter_groups.each(&method(:distribute!))
             end
@@ -33,7 +33,7 @@ module Diderot
             @distribution.reload!
             dist_metadata = @distribution.metadata.merge("#{distribution_params[:index]}": distribution_params.to_json)
             @distribution.update!(status: :processing, metadata: dist_metadata)
-            url, err, status = pybin_exec(:"#{channel}_uploader", stdin: distribution_params.to_json)
+            url, err, status = pybin_exec(:"#{@channel}_uploader", stdin: distribution_params.to_json)
             raise ResourceUploadError, err unless status.success?
 
             @distribution.update!(status: :processed, url:)

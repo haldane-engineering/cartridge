@@ -30,7 +30,7 @@ module Diderot
         include ::Diderot::Concerns::CmdToolable
 
         def exec(cmd, bin = nil, **opts)
-          bin ||= cmd.split(' ').first
+          bin ||= cmd.is_a?(Array) ? cmd.first : cmd.split(' ').first
           unless command_exists?(bin)
             unless command_exists?('brew')
               # install brew
@@ -56,7 +56,7 @@ module Diderot
             end
             system("HOMEBREW_NO_AUTO_UPDATE=1 #{opts[:install_with] || "brew install #{bin}"}")
           end
-          opts[:spawn] ? Open3.popen3(cmd) : Open3.capture3(cmd, **opts.slice(*%i(stdin_data)))
+          opts[:spawn] ? Open3.popen3(cmd) : Open3.capture3(*cmd, **opts.slice(*%i(stdin_data binmode)))
         end
       end
     end
