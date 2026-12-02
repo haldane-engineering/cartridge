@@ -3,7 +3,7 @@
 module Diderot
   module Providers
     module Sportsradar
-      class NBA < ::Diderot::Providers::Base
+      class Nba < ::Diderot::Providers::Base
         include Concerns::ExternalRequestCacheable
 
         CONFIG_KEYS = %i(
@@ -20,6 +20,7 @@ module Diderot
           events_prefix_gap
           events_suffix_gap
           game_clock_attributes
+          composition_attributes
           resource_assets_manager
           approximate_game_length
           request_error_classes
@@ -134,8 +135,11 @@ module Diderot
             events_suffix_gap: 8,
             game_clock_attributes: {
               type:           :fractional,
-              fraction_count:,
+              fraction_count: 4,
               pattern:        /\A(1[0-2]|\d):[0-5]\d\z/,
+            },
+            composition_attributes: {
+              fraction_count: 2,
               fraction_label: 'H',
             },
             resource_assets_manager: ::Diderot::Providers::Services::Sportsradar::Nba::ResourceAssetsManager.new,

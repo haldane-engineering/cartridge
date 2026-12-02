@@ -32,7 +32,7 @@ module Diderot
               FRACTIONAL_FRAGMENT_TITLE = 'Playback'
 
               def extract!(game, provider)
-                [1..provider.game_clock_attributes[:fraction_count]].map do |fraction|
+                [1..provider.composition_attributes[:fraction_count]].map do |fraction|
                   params = Youtube.intersectional_parameters_for(game).merge(
                     title: title_components(game, fraction),
                     file_path: output_path_for(game, fraction),
@@ -45,7 +45,7 @@ module Diderot
                 # composed title - Playback 1H: Detroit Pistons vs Washington Wizards | November 3rd, 2026
                 [
                   game.metadata.fetch('fractional_context_title', FRACTIONAL_FRAGMENT_TITLE),
-                  "#{fraction}#{provider.game_clock_attributes[:fraction_label]} ", # 1H, 4Q, 2Q e.t.c
+                  "#{fraction}#{provider.composition_attributes[:fraction_label]} ", # 1H, 4Q, 2Q e.t.c
                   ':',
                   game.participants.map(&:full_name).join(' vs '),
                   '|',

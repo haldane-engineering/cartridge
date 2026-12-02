@@ -21,7 +21,10 @@ module Diderot
               ::Diderot::Routes::HighlightComposition::Services::ReplayCompositionService.call(
                 game: provider.game_class.find_by(id: game_id),
                 provider:,
-                opts: route.context.parameters.slice(*%i(apply_sidechain_compression)),
+                **route.context.parameters.slice(*%i(
+                  apply_sidechain_compression
+                  fractional_composition
+                )),
               )
             end
             successfully_composed = composed_games_contexts.map(&:success?)

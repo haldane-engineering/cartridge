@@ -13,7 +13,7 @@ module Diderot
 
           # @param [::Diderot::Nba::Game] game
           # @param [::Diderot::Providers::Sportsradar::NBA] provider
-          def initialize(game:, provider:, opts:)
+          def initialize(game:, provider:, **opts)
             @game = game
             @provider = provider
             @opts = opts
@@ -25,11 +25,12 @@ module Diderot
               # during the composition process -> at this point the preceeding stop (source_population#game_replays_retriever)
               # should have populated it with the source file.
               dir_path = Digest::SHA256.hexdigest(@game.external_id)
+              Rails.root.join("#{Digest::SHA256.hexdigest(@game.external_id)}/source")
               source_file = list_contained_files(Rails.root.join("#{Digest::SHA256.hexdigest(@game.external_id)}/source")).first
               chunks_dir = FileUtils.mkdir_p(Rails.root.join("#{dir_path}/fragments"))
               game_logs = @provider.game_log_class.find_by(external_id: @game.external_id).raw_json
               extract_args = { source_path: source_file, game: @game, provider: @provider }
-              ctx = ::Diderot::Routes::HighlightComposition::Services::GameFragmentExtractionService.call(**extract_args)
+              ctx = ::Diderot::Routes::HighlightComposition::Services::GameFragmentExtractionService.new(**extract_args).call(cache_key_for(@game))
               return context.fail!(error: ctx.errors.first) unless ctx.success?
 
               # preselect the events: the preselection should return a list of Fragment objects
@@ -40,18 +41,19 @@ module Diderot
               # each fragment
               highlight_generation_args = { fragment_class: Fragment, game_logs:, timestamps: ctx.payload }
               fragments = @provider.generate_highlight_fragments(**highlight_generation_args).select(&:success?).each do |fragment|
-                cmd = <<~cmd
-                  ffmpeg -i '#{source_file}' -ss '#{fragment.start}' -t '#{fragment.duration_in_seconds}' \
-                   -map 0 -c:v libx264 -b:v 3M -c:a aac -ar 44100 -ac 2 -crf 22 \
-                  -async 1 '#{chunks_dir.first}/#{fragment.slug}.mp4'
-                cmd
-                output, err, status = py_exec(cmd)
-                raise ReplayCompositionError.new, err unless status.success?
+                # cmd = <<~cmd
+                #   ffmpeg -i '#{source_file}' -ss '#{fragment.start}' -t '#{fragment.duration_in_seconds}' \
+                #    -map 0 -c:v libx264 -b:v 3M -c:a aac -ar 44100 -ac 2 -crf 22 \
+                #   -async 1 '#{chunks_dir.first}/#{fragment.slug}.mp4'
+                # cmd
+                # output, err, status = py_exec(cmd)
+                # raise ReplayCompositionError.new, err unless status.success?
 
                 fragment.set(success: status.success?, output:)
               end
 
               composition_args = { game:, dir_path:, chunks_dir:, provider: @provider }
+
               _, err, status = if @opts[:fractional_composition]
                 execute_fractional_composition!(fragments, **composition_args)
               else
@@ -67,7 +69,7 @@ module Diderot
           attr_reader :game
 
           def list_contained_files(dir_path)
-            Find.find(dir_path).select(&->(path) { File.file?(path) })
+            Find.find(dir_path.to_s).select(&->(path) { File.file?(path) })
           end
 
           def execute_complete_composition!(fragments, dir_path:, chunks_dir:)
@@ -89,6 +91,10 @@ module Diderot
               fragments,
               **opts.merge(**@opts.slice(*%i(apply_sidechain_compression))),
             )
+          end
+
+          def cache_key_for(game)
+            ['-fragments', game.full_identifier, game.scheduled_at]
           end
 
           class ReplayCompositionError < StandardError; end

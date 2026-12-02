@@ -19,7 +19,7 @@ module Diderot
                 # list of relevant fragments and an out.mp4 (which is the composed video).
                 provider, directory_path, game = options.values_at(*%i(provider dir_path game))
                 FileUtils.mkdir_p("#{directory_path}/fractions")
-                quotient = (fragments.size / provider.game_clock_attributes[:fraction_count]).round
+                quotient = (fragments.size / provider.composition_attributes[:fraction_count]).round
 
                 # naive implementation to split evenly without game clock integrity - but in this context
                 # I'd argue that the oversight is trivial since we end up distributing a continuous stream.-
