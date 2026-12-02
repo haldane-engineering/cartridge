@@ -3,7 +3,7 @@
 module Diderot
   module Providers
     module Sportsradar
-      class NBA < ::Diderot::Providers::Base
+      class Nba < ::Diderot::Providers::Base
         include Concerns::ExternalRequestCacheable
 
         CONFIG_KEYS = %i(
@@ -20,6 +20,7 @@ module Diderot
           events_prefix_gap
           events_suffix_gap
           game_clock_attributes
+          composition_attributes
           resource_assets_manager
           approximate_game_length
           request_error_classes
@@ -132,7 +133,15 @@ module Diderot
             images_provider: ::Diderot::Providers::Services::Sportsradar::Nba::ResourceAssetsManager.new,
             events_prefix_gap: 5,
             events_suffix_gap: 8,
-            game_clock_attributes: { type: :fractional, fraction_count: 4, pattern: /\A(1[0-2]|\d):[0-5]\d\z/ },
+            game_clock_attributes: {
+              type:           :fractional,
+              fraction_count: 4,
+              pattern:        /\A(1[0-2]|\d):[0-5]\d\z/,
+            },
+            composition_attributes: {
+              fraction_count: 2,
+              fraction_label: 'H',
+            },
             resource_assets_manager: ::Diderot::Providers::Services::Sportsradar::Nba::ResourceAssetsManager.new,
             decorators: {
               team: ::Nba::TeamDecorator,
@@ -142,15 +151,20 @@ module Diderot
 
         def distribution_channels = DISTRIBUTION_CHANNELS.keys
 
-        def distribution_parameters_from_game(game, channel:)
-          return DistributionParameters::Youtube.extract!(game) if youtube_distribution?(channel)
+        # @param [::Diderot::Nba::Game] game - the game to be dispatched out
+        # @param [Hash] options - contains fractional conf and channel settings
+        # @return [Array<Hash>] - returns an array of distribution parameters
+        def distribution_parameters_from_game(game, **opts)
+          # composition
+          composition_keys = %i(channel fractional_distribution)
+          channel, fractional_dist = opts.values_at(*composition_keys)
+          composition_keys.each { opts.delete(_1) }
 
-          raise NotImplementedError
+          if youtube_distribution?(channel)
+            distribution_mod = fractional_dist ? DistributionParameters::Youtube::Fractional : DistributionParameters::Youtube::Holistic
+            distribution_mod.extract!(game, **opts.merge(provider: self))
+          end
         end
-
-        # def formatter
-        #   ::SportsRadar::Formatter.call(params: sports_radar_json_body)
-        # end
 
         delegate(*CONFIG_KEYS, to: :configuration)
 
@@ -197,108 +211,7 @@ module Diderot
           ENV.fetch('CARTRIDGE_PHANTOM_BOX_ENABLED', false)
         end
 
-        # TODO: refactor to own file
-        class Formatter
-          def initialize(configuration)
-            @configuration = configuration
-          end
-
-          def box_score_attributes_from_json(box_score_json)
-            persistable_keys = %w(name market id scoring leaders assists alias points)
-            team_box_scores = box_score_json.slice(*%w(home away))
-            team_box_scores.entries.map(&->((k, v)) { [k, v.slice(*persistable_keys)] }).to_h
-          end
-
-          def team_attributes_from_json(team_json)
-            external_id = team_json.delete(configuration.settings.dig(:identifier_key))
-            persistable_json = team_json.slice(*::Diderot::Nba::Team.attribute_names).compact
-            persistable_json.merge(external_id:, league_id: ::Diderot::Leagues::Nba.league_id)
-          end
-
-          def player_attributes_from_json(player_json)
-            external_id = player_json.delete(configuration.settings.dig(:identifier_key))
-            persistable_json = player_json.slice(*::Diderot::Nba::Player.attribute_names).compact
-            persistable_json.merge(external_id:, league_id: ::Diderot::Leagues::Nba.league_id)
-          end
-
-          def game_attributes_from_json(game_json)
-            game_json.slice(*Diderot::Nba::Game.attribute_names).compact.merge(
-              scheduled_at: game_json['scheduled'],
-              external_id: game_json['id'],
-              external_reference_id: game_json['sr_id'],
-              away_timezone: game_json.dig(*%w(time_zones away)),
-              home_timezone: game_json.dig(*%w(time_zones home)),
-              season_type: game_json.dig(*%w(season type)),
-              season_year: game_json.dig(*%w(season year)),
-              venue_name: game_json.dig(*%w(venue name)),
-              home_team_id: internal_team_id_for(game_json.dig(*%w(home id))),
-              away_team_id: internal_team_id_for(game_json.dig(*%w(away id))),
-              league_id: ::Diderot::Leagues::Nba.league_id,
-              metadata: { special_context_title: 'Full Highlights' },
-            )
-          end
-
-          def game_log_attributes_from_json(game_log_json, game)
-            external_id = game_log_json.delete(configuration.settings.dig(:identifier_key))
-            match_relevant_events = ->(event) {
-              configuration.settings.dig(:persistable_game_log_event_types).include?(event['event_type'])
-            }
-            game_events = game_log_json.dig('periods').flat_map.with_index do |period, index|
-              period['events'].map(&->(event) { event.merge(period: index) })
-            end.flatten
-
-            game_log_json.slice(*Diderot::Nba::GameLog.attribute_names).merge(
-              game_id: game.id,
-              raw_json: game_log_json.merge(events: game_events.select(&match_relevant_events)),
-              external_id:,
-            )
-          end
-
-          def internal_team_id_for(external_team_id) = ::Diderot::Nba::Team.find_by!(external_id: external_team_id).id
-
-          private
-
-          attr_reader :configuration
-        end
-
         ProviderConfiguration = Struct.new(*CONFIG_KEYS, keyword_init: true)
-
-        module DistributionParameters
-          YT_KEYS = %i(file_path thumbnail_path title description category keywords privacy_status).freeze
-          Youtube = Struct.new(*YT_KEYS, keyword_init: true) do
-            class << self
-              def game_specific_keys = %i(file_path thumbnail_path title description)
-              def league_specific_keys = YT_KEYS - game_specific_keys
-              def name = :youtube
-
-              def title_components(game)
-                [
-                  game.participants.map(&:full_name).join(' vs '),
-                  game.metadata['special_context_title'], # e.g Nba finals will have special context 'Nba Finals Game 1'
-                  "| #{game.scheduled_at.strftime("%B %-d, %Y")}",
-                ].join(' ')
-              end
-
-              def extract!(game)
-                game = ::Nba::Distributions::Youtube::GameDecorator.decorate(game)
-                new(**league_specific_keys.index_with(&->(key) {
-                  game.league.metadata.fetch("distributions.youtube.#{key}", [])
-                }).merge(
-                  file_path: game.output_video_path,
-                  # generated by Processes::CoverImageGeneration
-                  thumbnail_path: "#{game.assets_directory}/cover.jpg",
-                  # e.g San Antonio Spurs vs New York Knicks Full Game 2 Highlights - June 5, 2026 | Nba Finals
-                  title: title_components(game),
-                  description: game.description,
-                  keywords: [
-                    *game.league.metadata.fetch('distributions.youtube.keywords', []),
-                    *game.keywords,
-                  ].join(', '),
-                ))
-              end
-            end
-          end
-        end
 
         class ProviderTransportError < StandardError; end
       end

@@ -17,15 +17,13 @@ module Diderot
           TEXT_LOCATION_INDEX = 11
           BASE_CROP_PADDING = 6
 
-          def self.call(**kwargs) = new(**kwargs).call
-
           def initialize(source_path:, game:, provider:)
             @source_path = source_path
             @game = game
             @provider = provider
           end
 
-          def call
+          cache def call(_)
             safely_execute(rescue_from: [FragmentExtractionError]) do
               directory_path = Rails.root.join(Digest::SHA256.hexdigest(@game.external_id))
               _, err, status = generate_time_manifest!(directory_path)

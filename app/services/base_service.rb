@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # BaseService serves as a foundational class for creating service objects
 # in the application. It provides a standardized interface for service calls
 # and integrates error handling mechanisms.
@@ -5,6 +7,7 @@ class BaseService
   class ServiceError < StandardError; end
   class InvalidInputError < StandardError; end
   include ErrorHandling::Validatable
+  extend ContextCacheable
 
   # Calls the service with the provided keyword arguments.
   #
@@ -15,7 +18,6 @@ class BaseService
   end
 
   # Executes the service logic. Must be implemented in subclasses.
-  #
   # @raise [NotImplementedError] When not implemented in a subclass.
   def call
     raise NotImplementedError

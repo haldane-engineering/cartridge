@@ -21,6 +21,10 @@ module Diderot
               ::Diderot::Routes::HighlightComposition::Services::ReplayCompositionService.call(
                 game: provider.game_class.find_by(id: game_id),
                 provider:,
+                **route.context.parameters.slice(*%i(
+                  apply_sidechain_compression
+                  fractional_composition
+                )),
               )
             end
             successfully_composed = composed_games_contexts.map(&:success?)
@@ -34,7 +38,7 @@ module Diderot
 
             changeset_add(key: :composed_game_ids, value: successfully_composed_game_ids)
             changeset_add(
-              key: :failed_games_during_composition,
+              key: :failed_games_in_composition,
               value: downloaded_game_ids - successfully_composed_game_ids,
             )
           end
