@@ -28,6 +28,9 @@ module Nba
             Experimental workflow orchestration with Malleable shared-state.
             by https://haldaneengineering.com
 
+            See workflow definition here
+            https://github.com/haldane-engineering/cartridge/blob/main/lib/engines/diderot/lib/diderot/workflows/timelines.yml
+
             #{COPYRIGHT_DISCLAIMER}
           STR
         end
