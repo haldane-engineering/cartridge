@@ -23,7 +23,7 @@ module Diderot
             @provider = provider
           end
 
-          cache def call(_)
+          cache def call(_cache_key)
             safely_execute(rescue_from: [FragmentExtractionError]) do
               directory_path = Rails.root.join(Digest::SHA256.hexdigest(@game.external_id))
               _, err, status = generate_time_manifest!(directory_path)
