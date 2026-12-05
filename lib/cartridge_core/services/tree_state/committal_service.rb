@@ -56,20 +56,20 @@ module CartridgeCore
           changeset.map(&:key).each do |change_entry_key|
             s_key, _ = tree_state_entry_for(change_entry_key, pre_commit_assignment_state)
             pre_commit_assignment_state[:"$.#{entity.commitable_name}.#{change_entry_key}.#{commit.id}"] =
-              pre_commit_assignment_state.delete(s_key)
+             pre_commit_assignment_state.fetch(change_entry_key, pre_commit_assignment_state.delete(s_key))
           end
           # assign the final state and save to cache. Subsequent references will
           commit.assign_final_state!(pre_commit_assignment_state)
             .persist!(entity.timeline)
           # commit.current_state { ...former_state_keys, **new_state_keys}
-          # push the commit into the entity's applied commits bucket
+          # push the commit into the entity's (FWIW entity is most likely to be route) applied commits bucket
           entity.tree_state.apply_commit!(commit)
           if entity.respond_to?(:parent)
             # use the dummy object pattern to handle this nil condition
             entity.parent.tree_state.apply_commit!(commit)
             # map the new current state to the trees entry
             # build the persistable state and save to cache
-            entity.parent.build_tree_and_save!
+            entity.parent.rebuild_tree_state!
           end
         end
 
