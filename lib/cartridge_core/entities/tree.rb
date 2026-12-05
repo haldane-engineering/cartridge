@@ -86,7 +86,7 @@ module CartridgeCore
       private
 
       def transform_tree_state(new_state)
-        t_state = tree_state[:id] == head ? tree_state.assign_attributes!(@new_tree_state) : tree_state
+        t_state = tree_state[:id] == head ? tree_state.assign_attributes!(**@new_tree_state) : tree_state
         t_state.to_h
       end
 

@@ -3,8 +3,6 @@
 module CartridgeCore
   module Entities
     module TreeStates
-      CommitState = Struct.new(*%i(original final), keyword_init: true)
-
       Commit = Struct.new(*%i(state rollback_state contains changeset id stop), keyword_init: true) do
         include ::CartridgeCore::Cache::Concerns::SelectivePersistence
         index(:commits)

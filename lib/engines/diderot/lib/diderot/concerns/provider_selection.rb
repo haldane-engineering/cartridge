@@ -4,7 +4,7 @@ module Diderot
   module Concerns
     module ProviderSelection
       PROVIDER_MAP = {
-        nba: 'Diderot::Providers::Sportsradar::NBA',
+        nba: 'Diderot::Providers::Sportsradar::Nba',
       }.freeze
 
       def provider

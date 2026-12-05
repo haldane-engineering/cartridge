@@ -15,7 +15,12 @@ module CartridgeCore
               .commit!
           end
 
-          def build_tree_and_save!
+          # This method builds a new tree state for a timeline.
+          # extracting the state for each route -> updating internally then persisting to store.
+          # It also updates the timeline head.
+          # 
+          # @param [::Entities::TreeStates::Commit] commit
+          def rebuild_tree_state!
             s_keys = %i(commits routes)
             routes = self.routes.each_with_object({}) { |route, sum| sum[route.name] = route.tree_state.current }
             self.head = tree_state[:head] # reassign tree head

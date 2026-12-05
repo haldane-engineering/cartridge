@@ -68,6 +68,13 @@ module CartridgeCore
       def current_key_for(state_entry_key)
         current.keys.find(&->(key) { key.include?("#{state_entry_key}.#{head}") })
       end
+
+      def assign_attributes!(**attributes)
+        attributes.entries.each do |(key, value)|
+          send(:"#{key}=", value)
+        end
+        self
+      end
     end
   end
 end

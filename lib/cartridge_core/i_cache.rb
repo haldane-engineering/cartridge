@@ -57,11 +57,7 @@ module CartridgeCore
     def timeline_state_for(definition_id, initial_definition:, context:)
       @sample_definition = ::CartridgeCore::Entities::Definition.new(id: definition_id)
       timeline_from_cache = adapter.get(timeline: { definition_id: definition_id, type: :single }).dig(:timeline)
-      timeline = timeline_from_cache.presence || setup_initial_timeline!(
-        definition_id,
-        initial_definition.to_json,
-        context:,
-      )
+      timeline = timeline_from_cache.presence || setup_initial_timeline!(definition_id, initial_definition.to_json, context:)
       load!(timeline.dig(:id))
     end
 
@@ -78,9 +74,9 @@ module CartridgeCore
 
     def setup_initial_timeline!(definition_id, definition_json, context:)
       initial_tree_state = @factory.build(::CartridgeCore::Entities::TreeState, attributes_only: true)
-      version_id = Factory.initial_timestamp.to_s
+      version_id = Time.zone.now.to_i.to_s
       tree_state = initial_tree_state.merge(**initial_tree_state_args(version_id, definition_id))
-      timeline_tree = initial_timeline_tree(definition_id, definition_json, tree_state:).merge(context:)
+      timeline_tree = initial_timeline_tree(definition_id, definition_json, tree_state:, initial_timeline_head: version_id).merge(context:)
       snapshot!(definition_id, timeline_tree)
       adapter.load!(timeline_tree[:id])
     end
@@ -100,16 +96,16 @@ module CartridgeCore
     # @param [String] the json string of the definition
     # @preturn [Hash] an empty hash with all entries empty
     #
-    def initial_timeline_tree(definition_hash, definition_json, tree_state:)
+    def initial_timeline_tree(definition_hash, definition_json, tree_state:, initial_timeline_head:)
       {
         id:                            definition_hash,
-        head:                          Factory.initial_timestamp,
+        head:                          initial_timeline_head,
         definition_id:                 definition_hash,
         execution_state:               ::CartridgeCore::Entities::TREE_EXECUTION_STATES[:initial],
         definitions:                   [{
           raw:       definition_json,
           id:        definition_hash,
-          timestamp: Factory.initial_timestamp,
+          timestamp: initial_timeline_head,
         }],
         trees:                         [tree_state],
         commits:                       [],

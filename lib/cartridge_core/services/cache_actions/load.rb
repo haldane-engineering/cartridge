@@ -46,22 +46,27 @@ module CartridgeCore
             next timeline.send(:"#{tl_attribute_key}=", attribute_value) if directly_assign_attribute?(
               tl_attribute_key, attribute_value
             )
-
-            association_list = attribute_value.map do |assoc_entry|
-              entity_for(tl_attribute_key.to_s).new(**assoc_entry)
-            end
+            association_list = attribute_value.map(&->(assoc_entry) { entity_for(tl_attribute_key.to_s, assoc_entry) })
             timeline.send(:"#{tl_attribute_key}=", association_list)
           end
         end
 
-        def entity_for(key)
+        def entity_for(key, entity_attributes)
           case key.to_sym
-          when :trees then ::CartridgeCore::Entities::TreeState
-          when :events then ::CartridgeCore::Entities::EventBus::Event
-          when :stop_process_units then ::CartridgeCore::Entities::StopProcess::Unit
-          when :commits then ::CartridgeCore::Entities::TreeStates::Commit
-          when :context then ::CatridgeCore::Entities::TreeState::Context
-          else "::CartridgeCore::Entities::#{key.singularize.camelize}".constantize
+          when :trees then ::CartridgeCore::Entities::TreeState.new(**entity_attributes)
+          when :events then ::CartridgeCore::Entities::EventBus::Event.new(**entity_attributes)
+          when :stop_process_units then ::CartridgeCore::Entities::StopProcess::Unit.new(**entity_attributes)
+          when :commits then build_commit!(entity_attributes)
+          when :context then ::CatridgeCore::Entities::TreeState::Context.new(**entity_attributes)
+          else "::CartridgeCore::Entities::#{key.singularize.camelize}".constantize.new(**entity_attributes)
+          end
+        end
+    
+        def build_commit!(commit_attributes)
+          state_attributes = commit_attributes.delete('state')
+          commit_state = ::CartridgeCore::Entities::TreeStates::CommitState.new(**state_attributes)
+          ::CartridgeCore::Entities::TreeStates::Commit.new(**commit_attributes).tap do |commit|
+            commit.state = commit_state
           end
         end
 
