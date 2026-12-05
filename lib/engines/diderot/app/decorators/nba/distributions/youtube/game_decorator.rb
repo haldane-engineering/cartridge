@@ -30,6 +30,7 @@ module Nba
 
             See workflow definition here
             https://github.com/haldane-engineering/cartridge/blob/main/lib/engines/diderot/lib/diderot/workflows/timelines.yml
+            
 
             #{COPYRIGHT_DISCLAIMER}
           STR
@@ -38,7 +39,7 @@ module Nba
         private
 
         def preamble_tags
-          @preamble_tags ||= [*participants.map(&->(team) { "##{team.name}" })]
+          @preamble_tags ||= ['#Highlights', '#Playback', *participants.map(&->(team) { "##{team.name}" })]
         end
       end
     end
