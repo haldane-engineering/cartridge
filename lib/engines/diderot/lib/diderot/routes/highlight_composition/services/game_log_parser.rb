@@ -49,11 +49,23 @@ module Diderot
           end
 
           def partition_fragments_into_fractions!(fragments)
-            # Assume that the events in the log are equally distributed across each fraction
-            # there could potentially more accurate ways to assert this but I do not think the gains are worthwhile enough to
-            # investigate - but POSSIBLE improvement here.
-            fraction_slice = (fragments.size / @provider.game_clock_attributes[:fraction_count]).to_i
-            fragments.each_slice(fraction_slice).to_a
+            find_index = ->(fragments, bounds) { 
+              bounds.map(&->(bound) { fragments.index(&->(f_entry) { bound == f_entry.game_clock }) })
+              .compact.first
+            }
+            
+            slice_count = @provider.game_clock_attributes.dig(*%i(fraction count))
+            upper_bounds, lower_bounds = @provider.game_clock_attributes.dig(*%i(fraction bounds)).values_at(*%i(upper lower))
+            @fragments_dup = fragments.dup
+
+            (1..slice_count).map do |count|
+              first_upper_index = find_index.call(@fragments_dup, upper_bounds)
+              next @fragments_dup.slice!(0..@fragments_dup.length - 1) && [] unless first_upper_index
+
+              residual_fragments = @fragments_dup.slice(first_upper_index..@fragments_dup.length - 1)
+              first_lower_index = find_index.call(residual_fragments, lower_bounds)
+              @fragments_dup.slice!(first_upper_index..first_lower_index)
+            end
           end
 
           def assign_video_time!(line, fragment)
