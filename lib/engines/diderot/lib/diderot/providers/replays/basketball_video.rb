@@ -67,8 +67,8 @@ module Diderot
           # yt_dlp_flags = '--socket-timeout 60 --fragment-retries 50 --retries 10'
           source_dir = File.join(tmpdir, 'source')
           FileUtils.mkdir_p(source_dir)
-          yt_dlp_flags = %w[--socket-timeout 60 --fragment-retries 50 --retries 10]
-          system('yt-dlp', *yt_dlp_flags, '-P', source_dir, '-o', 'out.mp4', download_url)
+          yt_dlp_flags = %w[--external-downloader=aria2c --socket-timeout 60 --fragment-retries 50 --retries 10]
+          system('yt-dlp', "-f best[protocol=https]/best[protocol!=m3u8_native][protocol!=http_dash_segments]", *yt_dlp_flags, '-P', source_dir, '-o', 'out.mp4', download_url)
         end
 
         private
