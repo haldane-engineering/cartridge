@@ -49,24 +49,32 @@ module Diderot
           end
 
           def partition_fragments_into_fractions!(fragments)
-            find_index = ->(fragments, bounds) { 
-              bounds.map(&->(bound) { fragments.index(&->(f_entry) { bound == f_entry.game_clock }) })
-              .compact.first
+
+            slice_count = @provider.game_clock_attributes.dig(*%i(fraction count))
+            slice_time_duration = @provider.game_clock_attributes.dig(*%i(fraction duration_in_seconds)) # in seconds
+            slice_multiplier = @provider.game_clock_attributes.dig(*%i(fraction video_time_multiplier)) # in seconds
+            upper_bounds, lower_bounds = @provider.game_clock_attributes.dig(*%i(fraction bounds)).values_at(*%i(upper lower))
+       
+            find_index = ->(fragments, bounds, fraction) { 
+              fraction_bounds = (fraction * slice_time_duration..fraction * slice_time_duration + slice_multiplier * slice_time_duration)
+              bounds.map(&->(bound) { fragments.index(&->(f_entry) {  
+                fraction_bounds.cover?(f_entry.real_video_time.to_i) && 
+                bound == f_entry.game_clock }) })
+              .compact
             }
             
-            slice_count = @provider.game_clock_attributes.dig(*%i(fraction count))
-            upper_bounds, lower_bounds = @provider.game_clock_attributes.dig(*%i(fraction bounds)).values_at(*%i(upper lower))
             @fragments_dup = fragments.dup
-
-            (1..slice_count).map do |count|
-              first_upper_index = find_index.call(@fragments_dup, upper_bounds)
-              next @fragments_dup.slice!(0..@fragments_dup.length - 1) && [] unless first_upper_index
-
-              residual_fragments = @fragments_dup.slice(first_upper_index..@fragments_dup.length - 1)
-              first_lower_index = find_index.call(residual_fragments, lower_bounds)
-              @fragments_dup.slice!(first_upper_index..first_lower_index)
+            (1..slice_count).map do |fraction|
+              first_upper_index = find_index.call(@fragments_dup, upper_bounds, fraction - 1).sort.first
+              residual_fragments = @fragments_dup[first_upper_index..]
+              last_lower_bounds = find_index.call(residual_fragments, lower_bounds.reverse, fraction + 1)
+              last_lower_index = fraction == 1 ? last_lower_bounds.first : last_lower_bounds.last
+              sliced = residual_fragments[0..last_lower_index]
+              @fragments_dup = residual_fragments[last_lower_index + 1..] if last_lower_index
+              sliced
             end
           end
+
 
           def assign_video_time!(line, fragment)
             matches = line.match(/pts_time:(\d+(?:\.\d+)?)/)
@@ -76,7 +84,7 @@ module Diderot
 
           def assign_game_clock!(line, fragment)
             matches = line.match(/lavfi\.ocr\.text=(\d+:\d+|\d+\.\d+)/)
-            fragment.game_clock = matches[1] if matches.present?
+            fragment.game_clock = line.split('=').last if matches.present?
             fragment
           end
         end

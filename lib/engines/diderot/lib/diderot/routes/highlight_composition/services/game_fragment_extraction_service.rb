@@ -27,6 +27,7 @@ module Diderot
             safely_execute(rescue_from: [FragmentExtractionError]) do
               directory_path = Rails.root.join(Digest::SHA256.hexdigest(@game.external_id))
               _, err, status = generate_time_manifest!(directory_path)
+              
               raise FragmentExtractionError, err unless status.success?
 
               ctx = Diderot::Routes::HighlightComposition::Services::GameLogParser.call(game:, provider:)

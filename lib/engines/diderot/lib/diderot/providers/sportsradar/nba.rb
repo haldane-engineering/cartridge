@@ -28,7 +28,7 @@ module Diderot
 
         DISTRIBUTION_CHANNELS = %i(youtube).index_with(&:itself)
         HIGHLIGHTABLE_EVENT_TYPES = %w(twopointmade threepointmade).freeze
-        EVENT_TYPES_DURATION = { twopointmade: 12, threepointmade: 14 }
+        EVENT_TYPES_DURATION = { twopointmade: 10, threepointmade: 12 }
 
         # rubocop:disable Style/ClassMethodsDefinitions
         def self.league
@@ -136,10 +136,12 @@ module Diderot
             game_clock_attributes: {
               type:           :fractional,
               fraction: { 
-                count: 4, 
+                count: 4,
+                duration_in_seconds: 720, # standard 12 minute blocks,
+                video_time_multiplier: 3, # assume that the actual video time will be at most 3 times more 
                 bounds: { 
                  upper: transform_time_range((1100..1159), offset: 2, multiplier: 0.01, indicator: ':').reverse,
-                 lower: transform_time_range((0..10), offset: 1, multiplier: 0.1, indicator: '.'),
+                 lower: transform_time_range((0..120), offset: 1, multiplier: 0.1, indicator: '.'),
                 }
               },
               pattern: /\A(1[0-2]|\d):[0-5]\d\z/,
