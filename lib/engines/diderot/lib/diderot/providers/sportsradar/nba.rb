@@ -148,7 +148,7 @@ module Diderot
             },
             composition_attributes: {
               fraction_count: 2,
-              fraction_label: 'H',
+              fraction_label: 'Half',
             },
             resource_assets_manager: ::Diderot::Providers::Services::Sportsradar::Nba::ResourceAssetsManager.new,
             decorators: {

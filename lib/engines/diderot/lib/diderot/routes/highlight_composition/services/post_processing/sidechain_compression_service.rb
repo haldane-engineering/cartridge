@@ -50,7 +50,7 @@ module Diderot
                 '-i',
                 audio_path,
                 '-filter_complex',
-                '[0:a]volume=0.003[a0];[1:a]volume=1.0[a1];[a0][a1]amix=inputs=2:duration=first:normalize=0[aout]',
+                '[0:a]volume=0.009[a0];[1:a]volume=1.0[a1];[a0][a1]amix=inputs=2:duration=first:normalize=0[aout]',
                 '-map',
                 '0:v:0',
                 '-map',
