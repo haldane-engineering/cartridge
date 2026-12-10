@@ -40,6 +40,7 @@ module Diderot
             participants = game.participants.zip(hero_images_64).map(&->((team, image64)) {
               GameParticipant.new(**game_participant_args(team, image64))
             })
+  
             image_generator_args = { participants:, game_context: }
             _, err, status = pybin_exec(:cover_image_generator, stdin: image_generator_args.to_json)
             halt!(:cover_image_generation_error, err) unless status
