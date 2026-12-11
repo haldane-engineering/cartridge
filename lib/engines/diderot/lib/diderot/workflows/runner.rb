@@ -6,10 +6,18 @@ module Diderot
       def self.call(**kwargs) = new.call(**kwargs)
 
       # @param [String] workflow - the workflow timeline to be run by cartridge
-      #  Diderot::Workflows::Runner.call(workflow: :nba_highlight_generation,
-      # parameters: { global: { provider_type: :nba, executes_schedules_with: :internal, date: Time.zone.yesterday - 1.day } }
+      # Diderot::Workflows::Runner.call(workflow: :nba_highlight_generation,
+      # parameters: { 
+      # global: { 
+      #   provider_type: :nba, 
+      #   executes_schedules_with: :internal, 
+      #   date: Time.zone.yesterday - 1.day, 
+      #   apply_sidechain_compression: true, 
+      #   fractional_distribution: true, 
+      #   fractional_composition: true  
+      #   } }
       # )
-      # )
+
       def call(workflow:, **context)
         # other orchestrator params include parameters for each of the stops in the workflow
         # an ideal implementation here will be to let cartridge return a timeline object that can now be

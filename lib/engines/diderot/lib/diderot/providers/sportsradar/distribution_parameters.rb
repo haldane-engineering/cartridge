@@ -44,7 +44,7 @@ module Diderot
                 # composed title - Playback 1H: Detroit Pistons vs Washington Wizards | November 3rd, 2026
                 [
                   game.metadata.fetch('fractional_context_title', FRACTIONAL_FRAGMENT_TITLE),
-                  "#{fraction}#{provider.composition_attributes[:fraction_label]}:", # 1H, 4Q, 2Q e.t.c
+                  "#{fraction.ordinalize} #{provider.composition_attributes[:fraction_label]}:", # 1H, 4Q, 2Q e.t.c
                   game.participants.map(&:full_name).join(' vs '),
                   '|',
                   game.scheduled_at.strftime('%B %-d, %Y'),
