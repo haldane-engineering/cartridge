@@ -24,11 +24,13 @@ module Diderot
           resource_assets_manager
           approximate_game_length
           request_error_classes
+          distributable_teams
         ).freeze
 
         DISTRIBUTION_CHANNELS = %i(youtube).index_with(&:itself)
         HIGHLIGHTABLE_EVENT_TYPES = %w(twopointmade threepointmade).freeze
         EVENT_TYPES_DURATION = { twopointmade: 10, threepointmade: 12 }
+        DISTRIBUTABLE_TEAMS = %w(Lakers Warriors Knicks)
 
         # rubocop:disable Style/ClassMethodsDefinitions
         def self.league
@@ -116,6 +118,7 @@ module Diderot
             approximate_game_length: 3.hours,
             request_error_classes: [ProviderTransportError],
             replay_url_retriever: internal_replay_url_retriever,
+            distributable_teams: DISTRIBUTABLE_TEAMS,
             settings: {
               # store the api key securely
               api_key:                          ENV.fetch('DIDEROT_SPORTSRADAR_API_KEY'),
@@ -134,18 +137,18 @@ module Diderot
             events_prefix_gap: 5,
             events_suffix_gap: 8,
             game_clock_attributes: {
-              type:           :fractional,
+              type:         :fractional,
               distribution: Presenters::Sportsradar::Nba::GameClockDistributionPresenter.new.present(11.59, 0.0),
-              fraction: { 
-                count: 4,
-                duration_in_seconds: 720, # standard 12 minute blocks,
-                video_time_multiplier: 3, # assume that the actual video time will be at most 3 times more 
-                bounds: { 
-                 upper: transform_time_range((1100..1159), offset: 2, multiplier: 0.01, indicator: ':').reverse,
-                 lower: transform_time_range((0..120), offset: 1, multiplier: 0.1, indicator: '.'),
-                }
+              fraction:     {
+                count:                 4,
+                duration_in_seconds:   720, # standard 12 minute blocks,
+                video_time_multiplier: 3, # assume that the actual video time will be at most 3 times more
+                bounds:                {
+                  upper: transform_time_range(1100..1159, offset: 2, multiplier: 0.01, indicator: ':').reverse,
+                  lower: transform_time_range(0..120, offset: 1, multiplier: 0.1, indicator: '.'),
+                },
               },
-              pattern: /\A(1[0-2]|\d):[0-5]\d\z/,
+              pattern:      /\A(1[0-2]|\d):[0-5]\d\z/,
             },
             composition_attributes: {
               fraction_count: 2,
@@ -173,6 +176,21 @@ module Diderot
             distribution_mod = fractional_dist ? DistributionParameters::Youtube::Fractional : DistributionParameters::Youtube::Holistic
             distribution_mod.extract!(game, **opts.merge(provider: self))
           end
+        end
+
+        def filter_available_game_ids!(game_ids)
+          q = <<-SQL.chomp
+              SELECT g.id from diderot_nba_games g
+              INNER JOIN diderot_nba_teams n
+              ON g.home_team_id = n.id
+              INNER JOIN diderot_nba_teams nt
+              ON g.away_team_id = nt.id
+              WHERE g.id in (:game_ids)
+              AND (n.name in (:distributable_teams) OR nt.name in (:distributable_teams))
+          SQL
+          parameters = { distributable_teams: configuration.distributable_teams, game_ids: }
+          idx_query = ActiveRecord::Base.connection.execute(ActiveRecord::Base.sanitize_sql([q, parameters])).to_a
+          idx_query.pluck('id')
         end
 
         delegate(*CONFIG_KEYS, to: :configuration)
@@ -209,7 +227,7 @@ module Diderot
 
         def transform_time_range(range, offset:, multiplier:, indicator:)
           range.map { (_1 * multiplier).round(offset) }
-          .map(&->(r_entry) { r_entry.to_s.gsub('.', indicator) })
+            .map(&->(r_entry) { r_entry.to_s.gsub('.', indicator) })
         end
 
         def youtube_distribution?(channel) = channel == :youtube
