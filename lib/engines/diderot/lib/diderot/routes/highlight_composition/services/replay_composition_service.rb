@@ -49,7 +49,7 @@ module Diderot
                 output, err, status = py_exec(cmd)
                 raise ReplayCompositionError.new, err unless status.success?
 
-                fragment.set(success: status.success?, output:)
+                fragment.set(success: status.success?, output: output)
               end
 
               composition_args = { game:, dir_path:, chunks_dir:, provider: @provider }

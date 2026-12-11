@@ -17,17 +17,20 @@ module Diderot
             # only check for videos populated today or else specified otherwise. But I think I already addressed this
             # with commits. Investigate
             composed_game_ids = state_get(:composed_game_ids) || []
-            composable_game_ids = logs.map(&:game_id) - composed_game_ids - [54]
-            composed_games_contexts = composable_game_ids.map do |game_id|
-              ::Diderot::Routes::HighlightComposition::Services::ReplayCompositionService.call(
-                game: provider.game_class.find_by(id: game_id),
-                provider:,
-                **route.context.parameters.slice(*%i(
-                  apply_sidechain_compression
-                  fractional_composition
-                )),
-              )
+            composable_game_ids = logs.map(&:game_id) - composed_game_ids
+            composed_games_actors = composable_game_ids.map do |game_id|
+              ->(_, _) {
+                ::Diderot::Routes::HighlightComposition::Services::ReplayCompositionService.call(
+                  game: provider.game_class.find_by(id: game_id),
+                  provider:,
+                  **route.context.parameters.slice(*%i(
+                    apply_sidechain_compression
+                    fractional_composition
+                  )),
+                )
+              }
             end
+            composed_games_contexts = spawn_processes!(composed_games_actors, blocking: true).flatten
             successfully_composed = composed_games_contexts.select(&:success?)
             failed_videos = composed_games_contexts.select(&:failed?)
             successfully_composed_game_ids = successfully_composed.map(&:payload)
