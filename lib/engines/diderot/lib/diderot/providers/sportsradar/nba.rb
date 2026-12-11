@@ -135,6 +135,7 @@ module Diderot
             events_suffix_gap: 8,
             game_clock_attributes: {
               type:           :fractional,
+              distribution: Presenters::Sportsradar::Nba::GameClockDistributionPresenter.new.present(11.59, 0.0),
               fraction: { 
                 count: 4,
                 duration_in_seconds: 720, # standard 12 minute blocks,
