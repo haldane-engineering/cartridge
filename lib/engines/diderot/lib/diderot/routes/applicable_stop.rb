@@ -21,8 +21,11 @@ module Diderot
 
       def available_game_ids
         # retrieves the game scheduled for processing from the scheduled execution state -> takes precedence.
-        game_id_in_ctx = route.context.execution_context.try(*%i(dig game_id))
-        game_id_in_ctx ? [game_id_in_ctx] : route_state_get(:game_availabilities)[date_in_context.to_s]
+        @available_game_ids ||= begin
+          game_id_in_ctx = route.context.execution_context.try(*%i(dig game_id))
+          available_game_ids = game_id_in_ctx ? [game_id_in_ctx] : route_state_get(:game_availabilities)[date_in_context.to_s]
+          provider.filter_available_game_ids!(available_game_ids)
+        end
       end
     end
   end
