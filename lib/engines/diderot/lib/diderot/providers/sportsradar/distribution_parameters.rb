@@ -30,7 +30,8 @@ module Diderot
             class << self
               FRACTIONAL_FRAGMENT_TITLE = 'Playback'
 
-              def extract!(game, provider:, apply_sidechain_compression:)
+              def extract!(game, **opts)
+                provider, apply_sidechain_compression = opts.values_at(*%i(provider apply_sidechain_compression))
                 [*(1..provider.composition_attributes[:fraction_count])].map do |fraction|
                   params = Youtube.intersectional_parameters_for(game).merge(
                     title: title_components(game:, fraction:, provider:).join(' '),
@@ -68,12 +69,17 @@ module Diderot
                 ].join(' ')
               end
 
-              def extract!(game, _)
+              def extract!(game, **opts)
                 params = Youtube.intersectional_parameters_for(game).merge(
-                  file_path: game.output_video_path,
+                  file_path: output_path_for(game, **opts.slice(*%i(apply_sidechain_compression))),
                   title: title_components(game),
                 )
                 [new(**params)]
+              end
+
+              def output_path_for(game, apply_sidechain_compression:)
+                leaf_node = apply_sidechain_compression ? 'compressed.mp4' : "#{game.full_identifier}.mp4"
+                "#{game.assets_directory}/dest/#{leaf_node}"
               end
             end
           end
