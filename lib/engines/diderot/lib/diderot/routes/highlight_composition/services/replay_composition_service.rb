@@ -71,17 +71,21 @@ module Diderot
             Find.find(dir_path.to_s).select(&->(path) { File.file?(path) })
           end
 
-          def execute_complete_composition!(fragments, dir_path:, chunks_dir:)
+          def execute_complete_composition!(fragments, dir_path:, chunks_dir:, game:, provider:)
             manifest_path = "#{dir_path}/manifest.txt"
             manifest_txt = fragments.filter(&:success?).each_with_index.reduce('', &->(sum, (fragment, index)) {
               sum += "#{index.zero? ? "" : "\n"} file #{chunks_dir.first}/#{fragment.slug}.mp4"
               sum
             })
             File.write(manifest_path, manifest_txt)
-            FileUtils.mkdir_p("#{dir_path}/dest/")
-            f_path = "#{dir_path}/dest/#{game.full_identifier}"
-            _, err, _ = py_exec("ffmpeg -f concat -safe 0 -i #{manifest_path} -map 0 -c copy '#{f_path}.mp4'")
 
+            output_directory = "#{dir_path}/dest/"
+            FileUtils.mkdir_p(output_directory)
+
+            f_path = "#{dir_path}/dest/#{game.full_identifier}.mp4"
+            _, err, _ = py_exec("ffmpeg -f concat -safe 0 -i #{manifest_path} -map 0 -c copy '#{f_path}'")
+
+            apply_sidechain_compression!(f_path, output_directory) if @opts[:apply_sidechain_compression]
             err
           end
 
@@ -89,6 +93,13 @@ module Diderot
             Concerns::DistributiveBatteries::FractionalComposition.compose!(
               fragments,
               **opts.merge(**@opts.slice(*%i(apply_sidechain_compression))),
+            )
+          end
+
+          def apply_sidechain_compression!(output_path, output_directory)
+            PostProcessing::SidechainCompressionService.call(
+              output_path,
+              output_directory,
             )
           end
 

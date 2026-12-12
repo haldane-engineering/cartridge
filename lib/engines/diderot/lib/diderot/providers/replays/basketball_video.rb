@@ -30,11 +30,16 @@ module Diderot
           away_team = ::Nba::TeamDecorator.decorate(game.away_team)
           # e.g San Antonio Spurs vs Oklahoma City Thunder
           contained_text = "#{away_team.full_name} vs #{home_team.full_name}"
+          reversed_text =  "#{home_team.full_name} vs #{away_team.full_name}"
           # same site contains the game url as an href attribute see example
           # <a href="/san-antonio-spurs-vs-oklahoma-city-thunder-game-1-full-game-replay-nba-playoffs-may-18-2026">San Antonio Spurs
           #  vs. Oklahoma City Thunder Game 1 - Full Game Replay - NBA Playoffs - May 18, 2026</a>
           html_content = Nokogiri::HTML(safely_open(URI.parse(configuration[:url])))
           game_path_container = recursively_extract_game_path(html_content:, contained_text:)
+          game_path_container = recursively_extract_game_path(
+            html_content:,
+            contained_text: reversed_text,
+          ) unless game_path_container
           return unless game_path_container
 
           # visit the next path (append the extracted game path to the base uri) and find the exact video link for the full game
@@ -68,7 +73,16 @@ module Diderot
           source_dir = File.join(tmpdir, 'source')
           FileUtils.mkdir_p(source_dir)
           yt_dlp_flags = %w[--external-downloader=aria2c --socket-timeout 60 --fragment-retries 50 --retries 10]
-          system('yt-dlp', "-f best[protocol=https]/best[protocol!=m3u8_native][protocol!=http_dash_segments]", *yt_dlp_flags, '-P', source_dir, '-o', 'out.mp4', download_url)
+          system(
+            'yt-dlp',
+            '-f best[protocol=https]/best[protocol!=m3u8_native][protocol!=http_dash_segments]',
+            *yt_dlp_flags,
+            '-P',
+            source_dir,
+            '-o',
+            'out.mp4',
+            download_url,
+          )
         end
 
         private

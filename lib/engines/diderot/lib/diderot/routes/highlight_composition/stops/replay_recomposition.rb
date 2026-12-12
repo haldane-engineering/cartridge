@@ -11,11 +11,9 @@ module Diderot
 
           def call
             downloaded_game_ids = state_get(:downloaded_game_ids)
+
             # successfully_composed_game_ids = downloaded_game_ids
             logs = provider.game_log_class.where(game_id: state_get(:downloaded_game_ids))
-            # TODO: Timestamp state changes -> i.e. when checking for downloaded game ids, it should
-            # only check for videos populated today or else specified otherwise. But I think I already addressed this
-            # with commits. Investigate
             composed_game_ids = state_get(:composed_game_ids) || []
             composable_game_ids = logs.map(&:game_id) - composed_game_ids
             composed_games_actors = composable_game_ids.map do |game_id|
