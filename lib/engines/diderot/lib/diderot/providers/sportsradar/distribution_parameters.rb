@@ -77,7 +77,8 @@ module Diderot
                 [new(**params)]
               end
 
-              def output_path_for(game, apply_sidechain_compression:)
+              def output_path_for(game, **opts)
+                apply_sidechain_compression = opts.fetch(:apply_sidechain_compression, false)
                 leaf_node = apply_sidechain_compression ? 'compressed.mp4' : "#{game.full_identifier}.mp4"
                 "#{game.assets_directory}/dest/#{leaf_node}"
               end

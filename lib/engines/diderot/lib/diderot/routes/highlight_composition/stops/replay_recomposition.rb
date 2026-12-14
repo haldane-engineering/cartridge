@@ -18,14 +18,10 @@ module Diderot
             composable_game_ids = logs.map(&:game_id) - composed_game_ids
             composed_games_actors = composable_game_ids.map do |game_id|
               ->(_, _) {
-                ::Diderot::Routes::HighlightComposition::Services::ReplayCompositionService.call(
-                  game: provider.game_class.find_by(id: game_id),
-                  provider:,
-                  **route.context.parameters.slice(*%i(
-                    apply_sidechain_compression
-                    fractional_composition
-                  )),
-                )
+                ctx = compose_game_replay!(ctx)
+                next continue_timeline_execution!(with: { composed_game_ids: [game_id] }) if ctx.success?
+
+                [game_id, ctx.errors]
               }
             end
             composed_games_contexts = spawn_processes!(composed_games_actors, blocking: true).flatten
@@ -42,6 +38,19 @@ module Diderot
             changeset_add(
               key: :failed_games_in_composition,
               value: downloaded_game_ids - successfully_composed_game_ids,
+            )
+          end
+
+          private
+
+          def compose_game_replay!(game_id)
+            ::Diderot::Routes::HighlightComposition::Services::ReplayCompositionService.call(
+              game: provider.game_class.find_by(id: game_id),
+              provider: provider,
+              **route.context.parameters.slice(*%i(
+                apply_sidechain_compression
+                fractional_composition
+              )),
             )
           end
         end

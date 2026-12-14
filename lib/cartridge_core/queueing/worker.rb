@@ -20,28 +20,16 @@ module CartridgeCore
         # example: ::CartridgeCore::Diderot::SourcePopulation::AvailableGamesRetrievalJob
         job_name = "#{context.stop.name.camelize}Job"
         route_module = "::#{context.load_namespace}::Routes::#{context.route.name.camelize}".constantize
-        # Cartridge workflows should be rails-based applications -> Using ApplicationJob.
-        # The args here should always contain the scheduled at.
-        worker_class ||= begin
-          # check if we have the queue runner in our list, raises if not. In that case we use our native scheduler.
-          "::CartridgeCore::Queueing::Runners::#{context.using.to_s.camelize}".constantize.runner.tap do |klass|
-            klass.queue_as(:default)
-            # args -> timeline_execution_id, route, stop, scheduled_at
-            klass.define_singleton_method(:perform, &->(*args) {
-              ::CartridgeCore::Services::Timelines::ScheduledExecutionResolver.new
-              .resolve!([args.first])
-            })
-          end
-        rescue NameError
-          ::CartridgeCore::Services::Timelines::ScheduledExecutionScheduler.new
-        end
-        dispatch_worker!(route_module.const_set(job_name, worker_class), context)
+        # check if we have the queue runner in our list, raises if not. In that case we use our native scheduler.
+        runner = "::CartridgeCore::Queueing::Runners::#{(context.using || :internal).to_s.camelize}".constantize
+        runner.start! unless runner.running?
+        queue_worker!(route_module.const_set(job_name, runner.anonymized_worker), context)
         context.scheduled_execution
       end
 
       private
 
-      def dispatch_worker!(worker, context)
+      def queue_worker!(worker, context)
         case context.using
         when :sidekiq
           worker.perform_at(context.scheduled_at, context.arguments.first)
