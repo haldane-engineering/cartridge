@@ -31,16 +31,25 @@ module Diderot
             @game = game
             @provider = provider
             hero_player_external_ids = provider.infer_most_impactful_players(game)
-            hero_player_photos = game.participants.zip(hero_player_external_ids).map(&->((team, player_external_id)) {
+            hero_player_memberships = game.participants.zip(hero_player_external_ids).map(&->((team, player_external_id)) {
               team.memberships.includes(:player).where(player: { external_id: player_external_id })
-               .select(*%i(player_id photo_url)).first&.photo_url
             })
+
+            # Fetch images if any for the hero players are missing.
+            hero_player_memberships.each(&->(membership) {
+              provision_membership_attributes!(membership.id) unless membership.photo_url
+            })
+
+            hero_player_photos = hero_player_memberships.map(&->(membership) {
+              provider.decorators.team_membership.decorate(membership).photo_url(from: @provider)
+            })
+
             game_context = GameContext.new(**game_context_params)
             hero_images_64 = hero_player_photos.map(&method(:image_url_to_base64))
             participants = game.participants.zip(hero_images_64).map(&->((team, image64)) {
               GameParticipant.new(**game_participant_args(team, image64))
             })
-  
+
             image_generator_args = { participants:, game_context: }
             _, err, status = pybin_exec(:cover_image_generator, stdin: image_generator_args.to_json)
             halt!(:cover_image_generation_error, err) unless status
@@ -84,6 +93,10 @@ module Diderot
               hero_image_base64:   image64,
               total_points_scored: @provider.infer_points_scored(@game, team),
             }
+          end
+
+          def provision_membership_attributes!(membership_id)
+            ::Diderot::Routes::SourcePopulation::Processes::TeamMembershipEnrichment.spawn!(membership_id, @provider)
           end
         end
       end

@@ -25,14 +25,15 @@ module Diderot
           approximate_game_length
           request_error_classes
           distributable_teams
+          provision_player_photo
         ).freeze
 
         DISTRIBUTION_CHANNELS = %i(youtube).index_with(&:itself)
         HIGHLIGHTABLE_EVENT_TYPES = %w(twopointmade threepointmade).freeze
-        EVENT_TYPES_DURATION = { twopointmade: 10, threepointmade: 12 }
-        DISTRIBUTABLE_TEAMS = %w(Lakers Warriors Knicks)
+        EVENT_TYPES_DURATION = { twopointmade: 3, threepointmade: 3 }
+        DISTRIBUTABLE_TEAMS = %w(Celtics)
 
-        # rubocop:disable Style/ClassMethodsDefinitions
+        # rubocop:disable Style/ClassMethodsDefinitions,
         def self.league
           @league ||= ::Diderot::Leagues::Nba.first
         end
@@ -62,6 +63,11 @@ module Diderot
 
         def fetch_game_box_score(game)
           response = exec_request(URI("#{configuration.settings.dig(:base_url)}/games/#{game.external_id}/boxscore.json"))
+          JSON.parse(response)
+        end
+
+        def fetch_player_information(player)
+          response = exec_request(URI("#{configuration.settings.dig(:base_url)}/players/#{player.external_id}/profile.json"))
           JSON.parse(response)
         end
 
@@ -119,6 +125,9 @@ module Diderot
             request_error_classes: [ProviderTransportError],
             replay_url_retriever: internal_replay_url_retriever,
             distributable_teams: DISTRIBUTABLE_TEAMS,
+            provision_player_photo: ->(reference) {
+              "https://cdn.nba.com/headshots/nba/latest/1040x760/#{reference}.png"
+            },
             settings: {
               # store the api key securely
               api_key:                          ENV.fetch('DIDEROT_SPORTSRADAR_API_KEY'),
@@ -134,7 +143,7 @@ module Diderot
             },
             timezone: 'US/Eastern',
             images_provider: ::Diderot::Providers::Services::Sportsradar::Nba::ResourceAssetsManager.new,
-            events_prefix_gap: 5,
+            events_prefix_gap: 2,
             events_suffix_gap: 8,
             game_clock_attributes: {
               type:         :fractional,
