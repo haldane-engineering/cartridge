@@ -14,7 +14,6 @@ module CartridgeCore
       end
 
       def due?
-        return true
         queued? && Time.zone.parse(scheduled_at).between?(1.minute.ago, 1.minute.from_now)
       end
 

@@ -50,7 +50,6 @@ gem 'concurrent-ruby-ext'
 
 gem 'diderot', path: 'lib/engines/diderot'
 
-
 # Use Rack CORS for handling Cross-Origin Resource Sharing (CORS), making cross-origin AJAX possible
 # gem 'rack-cors'
 
@@ -67,13 +66,13 @@ group :development do
   gem 'pry'
   # Spring speeds up development by keeping your application running in the background. Read more: https://github.com/rails/spring
   gem 'spring'
-  gem "rubocop", require: false
-  gem "rubocop-shopify", require: false
-  gem "rubocop-rails", require: false
-  gem "rubocop-rspec", require: false
+  gem 'rubocop', require: false
+  gem 'rubocop-shopify', require: false
+  gem 'rubocop-rails', require: false
+  gem 'rubocop-rspec', require: false
 end
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem 'tzinfo-data', platforms: %i[mingw mswin x64_mingw jruby]
 
-gem "pg", "~> 1.6"
+gem 'pg', '~> 1.6'

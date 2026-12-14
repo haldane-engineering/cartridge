@@ -12,8 +12,8 @@ module Diderot
             def league_specific_keys = Youtube::YT_KEYS - game_specific_keys
             def name = :youtube
 
-            def intersectional_parameters_for(game)
-              game = ::Nba::Distributions::Youtube::GameDecorator.decorate(game)
+            def intersectional_parameters_for(game, provider)
+              game = ::Nba::Distributions::Youtube::GameDecorator.decorate(game, context: { provider: })
               Youtube.league_specific_keys.index_with(&->(key) {
                 game.league.metadata.fetch("distributions.youtube.#{key}", [])
               }).merge(
@@ -33,7 +33,7 @@ module Diderot
               def extract!(game, **opts)
                 provider, apply_sidechain_compression = opts.values_at(*%i(provider apply_sidechain_compression))
                 [*(1..provider.composition_attributes[:fraction_count])].map do |fraction|
-                  params = Youtube.intersectional_parameters_for(game).merge(
+                  params = Youtube.intersectional_parameters_for(game, provider).merge(
                     title: title_components(game:, fraction:, provider:).join(' '),
                     file_path: output_path_for(game, fraction, apply_sidechain_compression:),
                   )
@@ -70,7 +70,8 @@ module Diderot
               end
 
               def extract!(game, **opts)
-                params = Youtube.intersectional_parameters_for(game).merge(
+                provider = opts.values_at(*%i(provider))
+                params = Youtube.intersectional_parameters_for(game, provider).merge(
                   file_path: output_path_for(game, **opts.slice(*%i(apply_sidechain_compression))),
                   title: title_components(game),
                 )
