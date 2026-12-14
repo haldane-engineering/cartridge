@@ -42,9 +42,10 @@ module Diderot
               highlight_generation_args = { fragment_class: Fragment, game_logs:, timestamps: ctx.payload }
               fragments = @provider.generate_highlight_fragments(**highlight_generation_args).select(&:success?).each do |fragment|
                 cmd = <<~cmd
-                  ffmpeg -i '#{source_file}' -ss '#{fragment.start}' -t '#{fragment.duration_in_seconds}' \
-                   -map 0 -c:v libx264 -b:v 3M -c:a aac -ar 44100 -ac 2 -crf 22 \
-                  -async 1 '#{chunks_dir.first}/#{fragment.slug}.mp4'
+                  ffmpeg -y -ss '#{fragment.start}' -i '#{source_file}' -t '#{fragment.duration_in_seconds}' \
+                  -map 0:v:0 -map 0:a:0 -c:v libx264 -preset veryfast -crf 22 \
+                  -c:a aac -ar 44100 -ac 2 -af aresample=async=1 \
+                  '#{chunks_dir.first}/#{fragment.slug}.mp4'
                 cmd
                 output, err, status = py_exec(cmd)
                 raise ReplayCompositionError.new, err unless status.success?
@@ -52,12 +53,24 @@ module Diderot
                 fragment.set(success: status.success?, output: output)
               end
 
+              # The assumption is that different events apply to different composition contexts.
+              # For example. We might choose to render blocks in fractional videos for the nba, but choose not to for wnba
+              # because of a sig. reduced incidence. Also for more granular highlights (player specific) we need to be able
+              # to select candidate events for composition
               composition_args = { game:, dir_path:, chunks_dir:, provider: @provider }
-              err = if @opts[:fractional_composition]
-                execute_fractional_composition!(fragments, **composition_args)
-              else
-                execute_complete_composition!(fragments, **composition_args)
-              end
+              holistic_composition, fractional_composition = (@opts.dig(:composition) || {}).values_at(*%i(
+                holistic
+                fractional
+              ))
+              err = execute_holistic_composition!(
+                @provider.apply_composition_filter!(fragments, context: :holistic),
+                **composition_args,
+              ) if holistic_composition
+              return context.fail!(error: ReplayCompositionError.new(err)) if err
+
+              err = execute_fractional_composition!(
+                @provider.apply_composition_filter!(fragments, context: :fractional), **composition_args
+              ) if fractional_composition
 
               err ? context.succeed(@game.id) : context.fail!(error: ReplayCompositionError.new(err))
             end
@@ -71,7 +84,7 @@ module Diderot
             Find.find(dir_path.to_s).select(&->(path) { File.file?(path) })
           end
 
-          def execute_complete_composition!(fragments, dir_path:, chunks_dir:, game:, provider:)
+          def execute_holistic_composition!(fragments, dir_path:, chunks_dir:, game:, provider:)
             manifest_path = "#{dir_path}/manifest.txt"
             manifest_txt = fragments.filter(&:success?).each_with_index.reduce('', &->(sum, (fragment, index)) {
               sum += "#{index.zero? ? "" : "\n"} file #{chunks_dir.first}/#{fragment.slug}.mp4"
@@ -111,7 +124,10 @@ module Diderot
         end
 
         # TODO: refactor to Entities::Fragment
-        Fragment = Struct.new(*%i(description start stop output success period status), keyword_init: true) do
+        Fragment = Struct.new(
+          *%i(description start stop output success period status event_type),
+          keyword_init: true,
+        ) do
           def set(**attributes)
             attributes.entries { |(k, v)| send(:"#{k}=", v) }
             self

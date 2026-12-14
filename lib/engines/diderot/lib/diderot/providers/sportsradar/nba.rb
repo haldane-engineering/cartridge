@@ -29,8 +29,11 @@ module Diderot
         ).freeze
 
         DISTRIBUTION_CHANNELS = %i(youtube).index_with(&:itself)
-        HIGHLIGHTABLE_EVENT_TYPES = %w(twopointmade threepointmade).freeze
-        EVENT_TYPES_DURATION = { twopointmade: 3, threepointmade: 3 }
+        HIGHLIGHTABLE_EVENT_TYPES = {
+          holistic:   %w(twopointmade threepointmade technicalfoul block),
+          fractional: %w(twopointmade threepointmade freethrowmade freethrowmiss flagrantone flagranttwo),
+        }.freeze
+        EVENT_TYPES_DURATION = { holistic: 5, fractional: 7 }
         DISTRIBUTABLE_TEAMS = %w(Celtics)
 
         # rubocop:disable Style/ClassMethodsDefinitions,
@@ -79,15 +82,18 @@ module Diderot
           # but to make the highlights more fleshy, I imagine we want to change this. TODO: Add padding to start and end
           # each fragment
           events = game_logs['events'].select(&->(event) { highlightable_event_types.include?(event['event_type']) })
+          shot_misses = events.select { %w(twopointmiss twopointmiss).include?(event['event_type']) }
+          events = [*(events - shot_misses), *shot_misses.select(&method(:blocked_shot?))]
           events.map do |event|
-            fragment =  fragment_class.new(**event.slice(*%w(description period)))
+            fragment =  fragment_class.new(**event.slice(*%w(description period event_type)))
             time_fragment = timestamps[fragment.period].find(&->(t_fragment) {
               t_fragment.game_clock == event['clock']
             })
             next fragment.fail! unless time_fragment
 
             start = time_fragment.real_video_time.to_i - configuration.events_prefix_gap
-            stop = time_fragment.real_video_time.to_i + EVENT_TYPES_DURATION[event['event_type'].to_sym]
+            composition_group = infer_composition_group_for_event(event)
+            stop = time_fragment.real_video_time.to_i + EVENT_TYPES_DURATION[composition_group]
             fragment.assign_attributes!(start:, stop:, status: :success)
           end
         end
@@ -102,6 +108,24 @@ module Diderot
           point_leaders = game.game_log.box_score.slice(*%w(away home)).values.pluck(*%w(leaders points)).flatten
           point_leaders = point_leaders.map(&->(entry) { entry.dig('points', 0, 'id') if entry.is_a?(Hash) })
           point_leaders.compact # ID from sportsradar
+        end
+
+        def infer_composition_group_for_event(event)
+          HIGHLIGHTABLE_EVENT_TYPES.entries.find(&->((_, event_types)) {
+            event_types.include?(event['event_type'])
+          }).first
+        end
+
+        def blocked_shot?(event)
+          # See https://developer.sportradar.com/basketball/reference/nba-faq#event-types
+          val = ->(h, k) { h.is_a?(Hash) && (h[k.to_s] || h[k.to_sym]) }
+          return true if val.call(event, 'blocked_by') || val.call(val.call(event, 'attribution'), 'blocked_by')
+
+          Array(val.call(event, 'statistics')).any? { |s| val.call(s, :type) == 'block' }
+        end
+
+        def apply_composition_filter!(fragments, context)
+          fragments.select(&->(fragment) { HIGHLIGHTABLE_EVENT_TYPES.dig(context).include?(fragment.event_type) })
         end
 
         # @param [Diderot::Nba::Game] game (in context)
@@ -165,7 +189,8 @@ module Diderot
             },
             resource_assets_manager: ::Diderot::Providers::Services::Sportsradar::Nba::ResourceAssetsManager.new,
             decorators: {
-              team: ::Nba::TeamDecorator,
+              team:            ::Nba::TeamDecorator,
+              team_membership: ::Nba::TeamMembershipDecorator,
             },
           )
         end
@@ -182,8 +207,9 @@ module Diderot
           composition_keys.each { opts.delete(_1) }
 
           if youtube_distribution?(channel)
-            distribution_mod = fractional_dist ? DistributionParameters::Youtube::Fractional : DistributionParameters::Youtube::Holistic
-            distribution_mod.extract!(game, **opts.merge(provider: self))
+            distribution_mods = [DistributionParameters::Youtube::Holistic]
+            distribution_mods.push(DistributionParameters::Youtube::Fractional) if fractional_dist
+            distribution_mods.map(&->(mod) { mod.extract!(game, **opts.merge(provider: self)) })
           end
         end
 
@@ -241,7 +267,7 @@ module Diderot
 
         def youtube_distribution?(channel) = channel == :youtube
 
-        def highlightable_event_types = HIGHLIGHTABLE_EVENT_TYPES
+        def highlightable_event_types = HIGHLIGHTABLE_EVENT_TYPES.values.flatten.uniq
 
         def internal_replay_url_retriever
           @internal_replay_url_retriever ||=

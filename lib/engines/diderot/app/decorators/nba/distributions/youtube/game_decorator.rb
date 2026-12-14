@@ -49,7 +49,7 @@ module Nba
 
         def impactful_player_tags
           @impactful_player_tags ||= begin
-            context.provider.infer_most_impactful_players(object)
+            impactful_player_ids = context.provider.infer_most_impactful_players(object)
             player_parts = provider.player_class.where(external_id: impactful_player_ids)
             player_parts = player_parts.map(&->(player) { [player.last_name, player.full_name] })
             player_parts.flatten

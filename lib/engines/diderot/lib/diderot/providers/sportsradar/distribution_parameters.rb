@@ -28,7 +28,7 @@ module Diderot
 
           Fractional = Struct.new(*YT_KEYS, keyword_init: true) do
             class << self
-              FRACTIONAL_FRAGMENT_TITLE = 'Playback'
+              FRACTIONAL_FRAGMENT_TITLE = 'Extended Playback'
 
               def extract!(game, **opts)
                 provider, apply_sidechain_compression = opts.values_at(*%i(provider apply_sidechain_compression))

@@ -13,7 +13,7 @@ module Diderot
       #   executes_schedules_with: :internal,
       #   date: Time.zone.yesterday,
       #   fractional_distribution: true,
-      #   fractional_composition: true
+      #   composition: { fractional: true, holistic: true }
       #   } }
       # )
 
