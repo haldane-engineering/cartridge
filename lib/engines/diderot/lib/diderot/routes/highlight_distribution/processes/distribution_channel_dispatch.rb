@@ -12,8 +12,7 @@ module Diderot
           #   :youtube,
           #   Diderot::Providers::Sportsradar::Nba.new,
           #   fractional_composition: true,
-          #   fractional_distribution: true,
-          #   apply_sidechain_compression: true,
+          #   fractional_distribution: true
           # )
           def self.spawn!(game, channel, provider, **opts)
             new.spawn!(game, channel, provider, **opts)

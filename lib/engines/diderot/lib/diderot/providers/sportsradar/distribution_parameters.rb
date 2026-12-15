@@ -70,7 +70,7 @@ module Diderot
               end
 
               def extract!(game, **opts)
-                provider = opts.values_at(*%i(provider))
+                provider = opts[:provider]
                 params = Youtube.intersectional_parameters_for(game, provider).merge(
                   file_path: output_path_for(game, **opts.slice(*%i(apply_sidechain_compression))),
                   title: title_components(game),
