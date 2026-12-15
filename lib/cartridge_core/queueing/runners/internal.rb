@@ -5,7 +5,7 @@ module CartridgeCore
     module Runners
       class Internal < CartridgeCore::Queueing::Runners::Base
         include ::CartridgeCore::Services::Concerns::ConcurrentExecution
-        include ::CartridgCore::Services::Concerns::Traceable
+        include ::CartridgeCore::Services::Concerns::Tracing
 
         class << self
           attr_accessor :execution_state
@@ -66,7 +66,7 @@ module CartridgeCore
                 timeline_key = timeline.key.to_sym
                 ::CartridgeCore::Orchestrator.call(timeline_key, **orchestrator_params.merge(timeline.context.to_h))
                 [timeline_execution, stored_execution].each { _1.set(status: :processed).persist!(timeline) }
-  
+
                 trace!("completed stored_execution of timeline: #{timeline_key}, id: #{timeline_execution.id}")
               rescue
                 [timeline_execution, stored_execution].each { _1.set(status: :failed).persist!(timeline) }

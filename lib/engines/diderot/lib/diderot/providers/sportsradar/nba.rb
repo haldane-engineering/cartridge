@@ -26,22 +26,34 @@ module Diderot
           request_error_classes
           distributable_teams
           provision_player_photo
+          format_gametime
         ).freeze
 
         DISTRIBUTION_CHANNELS = %i(youtube).index_with(&:itself)
         HIGHLIGHTABLE_EVENT_TYPES = {
-          holistic:   %w(twopointmade threepointmade technicalfoul block),
-          fractional: %w(twopointmade threepointmade freethrowmade freethrowmiss flagrantone flagranttwo),
+          holistic:   %w(twopointmade threepointmade technicalfoul block freethrowmade),
+          fractional: %w(
+            twopointmade
+            threepointmade
+            freethrowmade
+            freethrowmiss
+            block
+            flagrantone
+            flagranttwo
+            technicalfoul
+            twopointmiss
+            threepointmiss
+          ),
         }.freeze
-        EVENT_TYPES_DURATION = { holistic: 5, fractional: 7 }
+        EVENT_TYPES_DURATION = { holistic: 6, fractional: 7 }
         DISTRIBUTABLE_TEAMS = %w(Celtics)
 
         # rubocop:disable Style/ClassMethodsDefinitions,
         def self.league
           @league ||= ::Diderot::Leagues::Nba.first
         end
-        # rubocop:enable Style/ClassMethodsDefinitions
 
+        # rubocop:enable Style/ClassMethodsDefinitions
         def fetch_teams
           response = exec_request(URI("#{configuration.settings.dig(:base_url)}/league/teams.json"))
           JSON.parse(response).dig('teams')
@@ -82,10 +94,9 @@ module Diderot
           # but to make the highlights more fleshy, I imagine we want to change this. TODO: Add padding to start and end
           # each fragment
           events = game_logs['events'].select(&->(event) { highlightable_event_types.include?(event['event_type']) })
-          shot_misses = events.select { %w(twopointmiss twopointmiss).include?(event['event_type']) }
-          events = [*(events - shot_misses), *shot_misses.select(&method(:blocked_shot?))]
           events.map do |event|
-            fragment =  fragment_class.new(**event.slice(*%w(description period event_type)))
+            event = blocked_shot?(event) ? event.merge('event_type' => 'block') : event
+            fragment = fragment_class.new(**event.slice(*%w(description period event_type)))
             time_fragment = timestamps[fragment.period].find(&->(t_fragment) {
               t_fragment.game_clock == event['clock']
             })
@@ -94,7 +105,7 @@ module Diderot
             start = time_fragment.real_video_time.to_i - configuration.events_prefix_gap
             composition_group = infer_composition_group_for_event(event)
             stop = time_fragment.real_video_time.to_i + EVENT_TYPES_DURATION[composition_group]
-            fragment.assign_attributes!(start:, stop:, status: :success)
+            fragment.assign_attributes!(start:, stop:, status: :success, id: SecureRandom.hex(8))
           end
         end
 
@@ -116,6 +127,10 @@ module Diderot
           }).first
         end
 
+        def infer_and_transform_blocks(shot_misses)
+          shot_misses.select(&method(:blocked_shot?)).map { _1.merge('event_type' => 'block') }
+        end
+
         def blocked_shot?(event)
           # See https://developer.sportradar.com/basketball/reference/nba-faq#event-types
           val = ->(h, k) { h.is_a?(Hash) && (h[k.to_s] || h[k.to_sym]) }
@@ -124,7 +139,7 @@ module Diderot
           Array(val.call(event, 'statistics')).any? { |s| val.call(s, :type) == 'block' }
         end
 
-        def apply_composition_filter!(fragments, context)
+        def apply_composition_filter!(fragments, context:)
           fragments.select(&->(fragment) { HIGHLIGHTABLE_EVENT_TYPES.dig(context).include?(fragment.event_type) })
         end
 
@@ -149,6 +164,7 @@ module Diderot
             request_error_classes: [ProviderTransportError],
             replay_url_retriever: internal_replay_url_retriever,
             distributable_teams: DISTRIBUTABLE_TEAMS,
+            format_gametime: ->(time) { time.in_time_zone('America/New_York') },
             provision_player_photo: ->(reference) {
               "https://cdn.nba.com/headshots/nba/latest/1040x760/#{reference}.png"
             },

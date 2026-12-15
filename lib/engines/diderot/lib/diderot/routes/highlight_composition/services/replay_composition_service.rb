@@ -8,7 +8,13 @@ module Diderot
       module Services
         class ReplayCompositionService < BaseService
           include Diderot::Concerns::CommandTools::Python
+          include ::CartridgeCore::Services::Concerns::Tracing
 
+          # Diderot::Routes::HighlightComposition::Services::ReplayCompositionService.call(
+          # game: ::Diderot::Nba::Game.find(104),
+          # provider: ::Diderot::Providers::Sportsradar::Nba.new,
+          # composition: %i(holistic fractional)
+          # )
           def self.call(**kwargs) = new(**kwargs).call
 
           # @param [::Diderot::Nba::Game] game
@@ -40,7 +46,9 @@ module Diderot
               # but to make the highlights more fleshy, I imagine we want to change this. TODO: Add padding to start and end
               # each fragment
               highlight_generation_args = { fragment_class: Fragment, game_logs:, timestamps: ctx.payload }
-              fragments = @provider.generate_highlight_fragments(**highlight_generation_args).select(&:success?).each do |fragment|
+              fragments = @provider.generate_highlight_fragments(**highlight_generation_args).select(&:success?)
+              fragments.each.with_index do |fragment, index|
+                trace!("extracting fragment: #{index + 1}/#{fragments.size} slug: #{fragment.slug}")
                 cmd = <<~cmd
                   ffmpeg -y -ss '#{fragment.start}' -i '#{source_file}' -t '#{fragment.duration_in_seconds}' \
                   -map 0:v:0 -map 0:a:0 -c:v libx264 -preset veryfast -crf 22 \
@@ -54,25 +62,16 @@ module Diderot
               end
 
               # The assumption is that different events apply to different composition contexts.
-              # For example. We might choose to render blocks in fractional videos for the nba, but choose not to for wnba
-              # because of a sig. reduced incidence. Also for more granular highlights (player specific) we need to be able
-              # to select candidate events for composition
+              # For example. We might choose to render blocks in fractional videos for the nba, but choose not to for wnba.
+              # because of reduced incidence. Also for more granular highlights (player specific) we should be able to
+              # to pre-filter candidate events during composition.
               composition_args = { game:, dir_path:, chunks_dir:, provider: @provider }
-              holistic_composition, fractional_composition = (@opts.dig(:composition) || {}).values_at(*%i(
-                holistic
-                fractional
-              ))
-              err = execute_holistic_composition!(
-                @provider.apply_composition_filter!(fragments, context: :holistic),
-                **composition_args,
-              ) if holistic_composition
-              return context.fail!(error: ReplayCompositionError.new(err)) if err
-
-              err = execute_fractional_composition!(
-                @provider.apply_composition_filter!(fragments, context: :fractional), **composition_args
-              ) if fractional_composition
-
-              err ? context.succeed(@game.id) : context.fail!(error: ReplayCompositionError.new(err))
+              permissible_composition_types = %i(holistic fractional)
+              (@opts.dig(:composition) & permissible_composition_types).each do |composition_type|
+                applicable_fragments = @provider.apply_composition_filter!(fragments, context: composition_type)
+                __send__(:"execute_#{composition_type}_composition!", applicable_fragments, **composition_args)
+              end
+              context.succeed(@game.id)
             end
           end
 
@@ -97,16 +96,17 @@ module Diderot
 
             f_path = "#{dir_path}/dest/#{game.full_identifier}.mp4"
             _, err, _ = py_exec("ffmpeg -f concat -safe 0 -i #{manifest_path} -map 0 -c copy '#{f_path}'")
-
             apply_sidechain_compression!(f_path, output_directory) if @opts[:apply_sidechain_compression]
-            err
+
+            trace!("holistic_composition out: #{err}")
           end
 
           def execute_fractional_composition!(fragments, **opts)
-            Concerns::DistributiveBatteries::FractionalComposition.compose!(
+            err = Concerns::DistributiveBatteries::FractionalComposition.compose!(
               fragments,
               **opts.merge(**@opts.slice(*%i(apply_sidechain_compression))),
             )
+            trace!("fractional_composition out: #{err}")
           end
 
           def apply_sidechain_compression!(output_path, output_directory)
@@ -125,7 +125,7 @@ module Diderot
 
         # TODO: refactor to Entities::Fragment
         Fragment = Struct.new(
-          *%i(description start stop output success period status event_type),
+          *%i(id description start stop output success period status event_type),
           keyword_init: true,
         ) do
           def set(**attributes)
@@ -158,11 +158,10 @@ module Diderot
           end
 
           def slug
-            @slug ||= description
-              .downcase
-              .gsub(/[^a-z0-9\s]/i, '')
-              .strip
-              .gsub(/\s+/, '-')
+            @slug ||= begin
+              description_parts = description.downcase.gsub(/[^a-z0-9\s]/i, '').strip.gsub(/\s+/, '-')
+              "#{id}-#{description_parts}"
+            end
           end
         end
       end

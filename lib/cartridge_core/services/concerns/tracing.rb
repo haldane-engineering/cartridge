@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-module CartridgCore
+module CartridgeCore
   module Services
     module Concerns
-      module Traceable
+      module Tracing
         def trace!(message)
           Rails.logger.info("#{self.class.name}: #{message}")
         end

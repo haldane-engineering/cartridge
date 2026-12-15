@@ -48,7 +48,7 @@ module Diderot
                   "#{fraction.ordinalize} #{provider.composition_attributes[:fraction_label]}:", # 1H, 4Q, 2Q e.t.c
                   game.participants.map(&:full_name).join(' vs '),
                   '|',
-                  game.scheduled_at.strftime('%B %-d, %Y'),
+                  provider.format_gametime.call(game.scheduled_at).strftime('%B %-d, %Y'),
                 ]
               end
 
@@ -61,11 +61,11 @@ module Diderot
 
           Holistic = Struct.new(*YT_KEYS, keyword_init: true) do
             class << self
-              def title_components(game)
+              def title_components(game, provider)
                 [
                   game.participants.map(&:full_name).join(' vs '),
                   game.metadata['special_context_title'], # e.g Nba finals will have special context 'Nba Finals Game 1'
-                  "| #{game.scheduled_at.strftime("%B %-d, %Y")}",
+                  "| #{provider.format_gametime.call(game.scheduled_at).strftime("%B %-d, %Y")}", # since
                 ].join(' ')
               end
 
@@ -73,7 +73,7 @@ module Diderot
                 provider = opts[:provider]
                 params = Youtube.intersectional_parameters_for(game, provider).merge(
                   file_path: output_path_for(game, **opts.slice(*%i(apply_sidechain_compression))),
-                  title: title_components(game),
+                  title: title_components(game, provider),
                 )
                 [new(**params)]
               end
