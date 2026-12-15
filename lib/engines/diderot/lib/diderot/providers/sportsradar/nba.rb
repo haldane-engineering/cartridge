@@ -46,7 +46,7 @@ module Diderot
           ),
         }.freeze
         EVENT_TYPES_DURATION = { holistic: 6, fractional: 7 }
-        DISTRIBUTABLE_TEAMS = %w(Celtics)
+        DISTRIBUTABLE_TEAMS = %w(Celtics Warriors Lakers Knicks 76ers)
 
         # rubocop:disable Style/ClassMethodsDefinitions,
         def self.league

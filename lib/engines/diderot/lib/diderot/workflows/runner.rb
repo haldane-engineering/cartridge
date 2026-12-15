@@ -6,15 +6,17 @@ module Diderot
       def self.call(**kwargs) = new.call(**kwargs)
 
       # @param [String] workflow - the workflow timeline to be run by cartridge
-      # Diderot::Workflows::Runner.call(workflow: :nba_highlight_generation,
-      # parameters: {
-      # global: {
-      #   provider_type: :nba,
-      #   executes_schedules_with: :internal,
-      #   date: Time.zone.yesterday,
-      #   fractional_distribution: true,
-      #   composition: { fractional: true, holistic: true }
-      #   } }
+      # Diderot::Workflows::Runner.call(
+      #   workflow: :nba_highlight_generation,
+      #   parameters: {
+      #     global: {
+      #       provider_type:           :nba,
+      #       executes_schedules_with: :internal,
+      #       date:                    Time.zone.yesterday - 1.day,
+      #       fractional_distribution: true,
+      #       composition:             %i(holistic fractional),
+      #     },
+      #   },
       # )
 
       def call(workflow:, **context)

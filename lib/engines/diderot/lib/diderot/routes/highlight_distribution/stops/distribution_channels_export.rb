@@ -25,6 +25,7 @@ module Diderot
               }
             })
             spawn_processes!(distribution_execution_processes, blocking: true)
+            changeset_concat(key: :distributed_game_ids, value: [])
           end
         end
       end

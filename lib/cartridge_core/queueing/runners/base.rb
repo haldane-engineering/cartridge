@@ -10,4 +10,8 @@ class CartridgeCore::Queueing::Runners::Base
       raise NotImplementedError
     end
   end
+
+  def start(*args)
+    raise NotImplementedError
+  end
 end

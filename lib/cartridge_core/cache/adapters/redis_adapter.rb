@@ -65,6 +65,7 @@ module CartridgeCore
             # assumption here should be that the first key in the value entry will always be id
             # TODO - look into how you can combine AND requests here
             # json_path = "$.timelines.*[?(@.definition_id == '#{definition_id}')]"
+            query_type = v.delete(:type) || :single
             field_title, field_value = v.entries.flatten
             obj_query = "$.#{index}.[?(@.#{field_title} == '#{field_value}')]"
             p obj_query
@@ -72,7 +73,7 @@ module CartridgeCore
             next unless result
 
             parsed_result = JSON.parse(result)
-            next parsed_result.map(&:deep_symbolize_keys) if group_query_type?(query)
+            next parsed_result.map(&:deep_symbolize_keys) if group_query_type?(query_type)
 
             parsed_result.first&.deep_symbolize_keys
           end

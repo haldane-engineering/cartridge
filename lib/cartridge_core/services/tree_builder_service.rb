@@ -39,8 +39,7 @@ module CartridgeCore
           initial_definition: definition,
           context: @context,
         )
-
-        ::CartridgeCore::Services::CacheActions::Load.apply!(tree, tl_state)
+        assign_timeline_context!(::CartridgeCore::Services::CacheActions::Load.apply!(tree, tl_state))
       end
 
       private
@@ -122,6 +121,7 @@ module CartridgeCore
             execution_context: scheduled_execution.serialized_context || {},
           ),
         )
+        tree
       end
 
       def confirm_executable_files!(f_names)
