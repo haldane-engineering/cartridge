@@ -13,7 +13,9 @@ module Diderot
 
       scope :unplayed, -> { where('scheduled_at >= NOW()').order(scheduled_at: :asc) }
 
-      def participants = [away_team, home_team]
+      def participants
+        @participants ||= [away_team, home_team]
+      end
 
       # ################## MOVE ALL OF THESE TO A DECORATOR
       # @param [String] salt required for multiple iteration, idea here is that

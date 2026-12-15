@@ -12,8 +12,8 @@ module Diderot
             def league_specific_keys = Youtube::YT_KEYS - game_specific_keys
             def name = :youtube
 
-            def intersectional_parameters_for(game)
-              game = ::Nba::Distributions::Youtube::GameDecorator.decorate(game)
+            def intersectional_parameters_for(game, provider)
+              game = ::Nba::Distributions::Youtube::GameDecorator.decorate(game, context: { provider: })
               Youtube.league_specific_keys.index_with(&->(key) {
                 game.league.metadata.fetch("distributions.youtube.#{key}", [])
               }).merge(
@@ -28,12 +28,12 @@ module Diderot
 
           Fractional = Struct.new(*YT_KEYS, keyword_init: true) do
             class << self
-              FRACTIONAL_FRAGMENT_TITLE = 'Playback'
+              FRACTIONAL_FRAGMENT_TITLE = 'Extended Playback'
 
               def extract!(game, **opts)
                 provider, apply_sidechain_compression = opts.values_at(*%i(provider apply_sidechain_compression))
                 [*(1..provider.composition_attributes[:fraction_count])].map do |fraction|
-                  params = Youtube.intersectional_parameters_for(game).merge(
+                  params = Youtube.intersectional_parameters_for(game, provider).merge(
                     title: title_components(game:, fraction:, provider:).join(' '),
                     file_path: output_path_for(game, fraction, apply_sidechain_compression:),
                   )
@@ -48,7 +48,7 @@ module Diderot
                   "#{fraction.ordinalize} #{provider.composition_attributes[:fraction_label]}:", # 1H, 4Q, 2Q e.t.c
                   game.participants.map(&:full_name).join(' vs '),
                   '|',
-                  game.scheduled_at.strftime('%B %-d, %Y'),
+                  provider.format_gametime.call(game.scheduled_at).strftime('%B %-d, %Y'),
                 ]
               end
 
@@ -61,23 +61,25 @@ module Diderot
 
           Holistic = Struct.new(*YT_KEYS, keyword_init: true) do
             class << self
-              def title_components(game)
+              def title_components(game, provider)
                 [
                   game.participants.map(&:full_name).join(' vs '),
                   game.metadata['special_context_title'], # e.g Nba finals will have special context 'Nba Finals Game 1'
-                  "| #{game.scheduled_at.strftime("%B %-d, %Y")}",
+                  "| #{provider.format_gametime.call(game.scheduled_at).strftime("%B %-d, %Y")}", # since
                 ].join(' ')
               end
 
               def extract!(game, **opts)
-                params = Youtube.intersectional_parameters_for(game).merge(
+                provider = opts[:provider]
+                params = Youtube.intersectional_parameters_for(game, provider).merge(
                   file_path: output_path_for(game, **opts.slice(*%i(apply_sidechain_compression))),
-                  title: title_components(game),
+                  title: title_components(game, provider),
                 )
                 [new(**params)]
               end
 
-              def output_path_for(game, apply_sidechain_compression:)
+              def output_path_for(game, **opts)
+                apply_sidechain_compression = opts.fetch(:apply_sidechain_compression, false)
                 leaf_node = apply_sidechain_compression ? 'compressed.mp4' : "#{game.full_identifier}.mp4"
                 "#{game.assets_directory}/dest/#{leaf_node}"
               end

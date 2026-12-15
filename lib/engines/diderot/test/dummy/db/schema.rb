@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_11_06_163204) do
+ActiveRecord::Schema.define(version: 2026_12_14_123620) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -69,6 +69,7 @@ ActiveRecord::Schema.define(version: 2026_11_06_163204) do
     t.datetime "updated_at", precision: 6, null: false
     t.text "external_id"
     t.integer "league_id"
+    t.text "reference"
   end
 
   create_table "diderot_nba_team_memberships", force: :cascade do |t|
@@ -81,6 +82,7 @@ ActiveRecord::Schema.define(version: 2026_11_06_163204) do
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
     t.integer "league_id"
+    t.text "reference"
     t.index ["player_id"], name: "index_diderot_nba_team_memberships_on_player_id"
     t.index ["team_id"], name: "index_diderot_nba_team_memberships_on_team_id"
   end
@@ -108,6 +110,24 @@ ActiveRecord::Schema.define(version: 2026_11_06_163204) do
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
     t.index ["league_id"], name: "index_diderot_platform_distributions_on_league_id"
+  end
+
+  create_table "tokens", force: :cascade do |t|
+    t.string "token"
+    t.string "type"
+    t.string "owner_type"
+    t.integer "owner_id"
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+  end
+
+  create_table "users", force: :cascade do |t|
+    t.string "first_name"
+    t.string "last_name"
+    t.string "email"
+    t.string "password_digest"
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
   end
 
   add_foreign_key "diderot_nba_game_logs", "diderot_nba_games", column: "game_id"

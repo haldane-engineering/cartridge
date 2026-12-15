@@ -25,19 +25,35 @@ module Diderot
           approximate_game_length
           request_error_classes
           distributable_teams
+          provision_player_photo
+          format_gametime
         ).freeze
 
         DISTRIBUTION_CHANNELS = %i(youtube).index_with(&:itself)
-        HIGHLIGHTABLE_EVENT_TYPES = %w(twopointmade threepointmade).freeze
-        EVENT_TYPES_DURATION = { twopointmade: 10, threepointmade: 12 }
-        DISTRIBUTABLE_TEAMS = %w(Lakers Warriors Knicks)
+        HIGHLIGHTABLE_EVENT_TYPES = {
+          holistic:   %w(twopointmade threepointmade technicalfoul block freethrowmade),
+          fractional: %w(
+            twopointmade
+            threepointmade
+            freethrowmade
+            freethrowmiss
+            block
+            flagrantone
+            flagranttwo
+            technicalfoul
+            twopointmiss
+            threepointmiss
+          ),
+        }.freeze
+        EVENT_TYPES_DURATION = { holistic: 6, fractional: 7 }
+        DISTRIBUTABLE_TEAMS = %w(Celtics Warriors Lakers Knicks 76ers)
 
-        # rubocop:disable Style/ClassMethodsDefinitions
+        # rubocop:disable Style/ClassMethodsDefinitions,
         def self.league
           @league ||= ::Diderot::Leagues::Nba.first
         end
-        # rubocop:enable Style/ClassMethodsDefinitions
 
+        # rubocop:enable Style/ClassMethodsDefinitions
         def fetch_teams
           response = exec_request(URI("#{configuration.settings.dig(:base_url)}/league/teams.json"))
           JSON.parse(response).dig('teams')
@@ -65,6 +81,11 @@ module Diderot
           JSON.parse(response)
         end
 
+        def fetch_player_information(player)
+          response = exec_request(URI("#{configuration.settings.dig(:base_url)}/players/#{player.external_id}/profile.json"))
+          JSON.parse(response)
+        end
+
         def generate_highlight_fragments(fragment_class:, game_logs:, timestamps:)
           # preselect the events: the preselection should return a list of Fragment objects
           # for nba highlights, I imagine we add a padding: 10 seconds after the previous event.
@@ -74,15 +95,17 @@ module Diderot
           # each fragment
           events = game_logs['events'].select(&->(event) { highlightable_event_types.include?(event['event_type']) })
           events.map do |event|
-            fragment =  fragment_class.new(**event.slice(*%w(description period)))
+            event = blocked_shot?(event) ? event.merge('event_type' => 'block') : event
+            fragment = fragment_class.new(**event.slice(*%w(description period event_type)))
             time_fragment = timestamps[fragment.period].find(&->(t_fragment) {
               t_fragment.game_clock == event['clock']
             })
             next fragment.fail! unless time_fragment
 
             start = time_fragment.real_video_time.to_i - configuration.events_prefix_gap
-            stop = time_fragment.real_video_time.to_i + EVENT_TYPES_DURATION[event['event_type'].to_sym]
-            fragment.assign_attributes!(start:, stop:, status: :success)
+            composition_group = infer_composition_group_for_event(event)
+            stop = time_fragment.real_video_time.to_i + EVENT_TYPES_DURATION[composition_group]
+            fragment.assign_attributes!(start:, stop:, status: :success, id: SecureRandom.hex(8))
           end
         end
 
@@ -96,6 +119,28 @@ module Diderot
           point_leaders = game.game_log.box_score.slice(*%w(away home)).values.pluck(*%w(leaders points)).flatten
           point_leaders = point_leaders.map(&->(entry) { entry.dig('points', 0, 'id') if entry.is_a?(Hash) })
           point_leaders.compact # ID from sportsradar
+        end
+
+        def infer_composition_group_for_event(event)
+          HIGHLIGHTABLE_EVENT_TYPES.entries.find(&->((_, event_types)) {
+            event_types.include?(event['event_type'])
+          }).first
+        end
+
+        def infer_and_transform_blocks(shot_misses)
+          shot_misses.select(&method(:blocked_shot?)).map { _1.merge('event_type' => 'block') }
+        end
+
+        def blocked_shot?(event)
+          # See https://developer.sportradar.com/basketball/reference/nba-faq#event-types
+          val = ->(h, k) { h.is_a?(Hash) && (h[k.to_s] || h[k.to_sym]) }
+          return true if val.call(event, 'blocked_by') || val.call(val.call(event, 'attribution'), 'blocked_by')
+
+          Array(val.call(event, 'statistics')).any? { |s| val.call(s, :type) == 'block' }
+        end
+
+        def apply_composition_filter!(fragments, context:)
+          fragments.select(&->(fragment) { HIGHLIGHTABLE_EVENT_TYPES.dig(context).include?(fragment.event_type) })
         end
 
         # @param [Diderot::Nba::Game] game (in context)
@@ -119,6 +164,10 @@ module Diderot
             request_error_classes: [ProviderTransportError],
             replay_url_retriever: internal_replay_url_retriever,
             distributable_teams: DISTRIBUTABLE_TEAMS,
+            format_gametime: ->(time) { time.in_time_zone('America/New_York') },
+            provision_player_photo: ->(reference) {
+              "https://cdn.nba.com/headshots/nba/latest/1040x760/#{reference}.png"
+            },
             settings: {
               # store the api key securely
               api_key:                          ENV.fetch('DIDEROT_SPORTSRADAR_API_KEY'),
@@ -134,7 +183,7 @@ module Diderot
             },
             timezone: 'US/Eastern',
             images_provider: ::Diderot::Providers::Services::Sportsradar::Nba::ResourceAssetsManager.new,
-            events_prefix_gap: 5,
+            events_prefix_gap: 2,
             events_suffix_gap: 8,
             game_clock_attributes: {
               type:         :fractional,
@@ -156,7 +205,8 @@ module Diderot
             },
             resource_assets_manager: ::Diderot::Providers::Services::Sportsradar::Nba::ResourceAssetsManager.new,
             decorators: {
-              team: ::Nba::TeamDecorator,
+              team:            ::Nba::TeamDecorator,
+              team_membership: ::Nba::TeamMembershipDecorator,
             },
           )
         end
@@ -173,8 +223,9 @@ module Diderot
           composition_keys.each { opts.delete(_1) }
 
           if youtube_distribution?(channel)
-            distribution_mod = fractional_dist ? DistributionParameters::Youtube::Fractional : DistributionParameters::Youtube::Holistic
-            distribution_mod.extract!(game, **opts.merge(provider: self))
+            distribution_mods = [DistributionParameters::Youtube::Holistic]
+            distribution_mods.push(DistributionParameters::Youtube::Fractional) if fractional_dist
+            distribution_mods.map(&->(mod) { mod.extract!(game, **opts.merge(provider: self)) })
           end
         end
 
@@ -232,7 +283,7 @@ module Diderot
 
         def youtube_distribution?(channel) = channel == :youtube
 
-        def highlightable_event_types = HIGHLIGHTABLE_EVENT_TYPES
+        def highlightable_event_types = HIGHLIGHTABLE_EVENT_TYPES.values.flatten.uniq
 
         def internal_replay_url_retriever
           @internal_replay_url_retriever ||=

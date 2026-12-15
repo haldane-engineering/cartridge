@@ -60,6 +60,10 @@ module CartridgeCore
             route.timeline.reload!
             scheduled_execution
           end
+
+          def defer_timeline_execution!(execution_context:, by: 10.seconds)
+              schedule_timeline_execution!(execution_context, executes_at: by.from_now, halt_timeline: false)
+          end
         end
       end
     end

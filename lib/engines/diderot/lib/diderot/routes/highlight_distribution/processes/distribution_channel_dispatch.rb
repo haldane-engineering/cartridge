@@ -7,13 +7,11 @@ module Diderot
         class DistributionChannelDispatch
           include Diderot::Concerns::CommandTools::Python
 
-          #   Diderot::Routes::HighlightDistribution::Processes::DistributionChannelDispatch.spawn!(
-          #   Diderot::Nba::Game.find(54),
+          # Diderot::Routes::HighlightDistribution::Processes::DistributionChannelDispatch.spawn!(
+          #   Diderot::Nba::Game.find(105),
           #   :youtube,
           #   Diderot::Providers::Sportsradar::Nba.new,
-          #   fractional_composition: true,
           #   fractional_distribution: true,
-          #   apply_sidechain_compression: true,
           # )
           def self.spawn!(game, channel, provider, **opts)
             new.spawn!(game, channel, provider, **opts)
@@ -33,7 +31,7 @@ module Diderot
                 **opts.slice(*%i(fractional_distribution apply_sidechain_compression)),
                 channel:,
               )
-              distribution_parameter_groups.each(&method(:distribute!))
+              distribution_parameter_groups.flatten.each(&method(:distribute!))
             end
           end
 

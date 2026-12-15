@@ -19,6 +19,7 @@ end
 #  active     :boolean
 #  number     :string
 #  photo_url  :string
+#  reference  :text
 #  role       :string
 #  created_at :datetime         not null
 #  updated_at :datetime         not null

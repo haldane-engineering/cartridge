@@ -39,7 +39,12 @@ module Diderot
             provider.fetch_team_players(team).each do |player_json|
               player_attributes = provider.formatter.player_attributes_from_json(player_json)
               player = provider.player_class.find_or_create_by(**player_attributes)
-              provider.team_membership_class.create!(player:, team:)
+              provider.team_membership_class.create!(
+                player:,
+                team:,
+                reference: player.reference,
+                photo_url: provider.provision_player_photo.call(player.reference),
+              )
             end
           end
 
