@@ -32,7 +32,7 @@ module Diderot
             @provider = provider
             hero_player_external_ids = provider.infer_most_impactful_players(game)
             hero_player_memberships = game.participants.zip(hero_player_external_ids).map(&->((team, player_external_id)) {
-              team.memberships.includes(:player).where(player: { external_id: player_external_id })
+              team.memberships.includes(:player).where(player: { external_id: player_external_id }).first
             })
 
             # Fetch images if any for the hero players are missing.
@@ -41,7 +41,7 @@ module Diderot
             })
 
             hero_player_photos = hero_player_memberships.map(&->(membership) {
-              provider.decorators.team_membership.decorate(membership).photo_url(from: @provider)
+              provider.decorators[:team_membership].decorate(membership.reload).photo_url(from: @provider)
             })
 
             game_context = GameContext.new(**game_context_params)
@@ -96,7 +96,11 @@ module Diderot
           end
 
           def provision_membership_attributes!(membership_id)
-            ::Diderot::Routes::SourcePopulation::Processes::TeamMembershipEnrichment.spawn!(membership_id, @provider)
+            ::Diderot::Routes::SourcePopulation::Processes::TeamMembershipEnrichment.spawn!(
+              membership_id,
+              @provider,
+              %w(reference),
+            )
           end
         end
       end
