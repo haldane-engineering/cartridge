@@ -8,7 +8,7 @@ module Diderot
           include Diderot::Concerns::CommandTools::Python
 
           # Diderot::Routes::HighlightDistribution::Processes::DistributionChannelDispatch.spawn!(
-          #   Diderot::Nba::Game.find(54),
+          #   Diderot::Nba::Game.find(105),
           #   :youtube,
           #   Diderot::Providers::Sportsradar::Nba.new,
           #   fractional_distribution: true,
@@ -26,12 +26,12 @@ module Diderot
               @channel = channel
               distribution_args = { resource: game, status: :initialized, league: game.league, platform_type: channel }
               @distribution = ::Diderot::PlatformDistribution.create!(**distribution_args)
-              provider.distribution_parameters_from_game(
+              distribution_parameter_groups = provider.distribution_parameters_from_game(
                 @game,
                 **opts.slice(*%i(fractional_distribution apply_sidechain_compression)),
                 channel:,
               )
-              distribution_parameter_groups.each(&method(:distribute!))
+              distribution_parameter_groups.flatten.each(&method(:distribute!))
             end
           end
 

@@ -23,7 +23,7 @@ module CartridgeCore
         # check if we have the queue runner in our list, raises if not. In that case we use our native scheduler.
         runner = "::CartridgeCore::Queueing::Runners::#{(context.using || :internal).to_s.camelize}".constantize
         queue_worker!(route_module.const_set(job_name, runner.anonymized_worker), context)
-        runner.start! unless runner.running?
+        # runner.start! unless runner.running?
         context.scheduled_execution
       end
 

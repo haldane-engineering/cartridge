@@ -12,6 +12,7 @@ module CartridgeCore
         class << self
           attr_accessor :execution_state
 
+          # CartridgeCore::Queueing::Runners::Internal.start!
           def start!
             @@execution_state = :running
             new.start!
@@ -72,9 +73,8 @@ module CartridgeCore
                 [timeline_execution, stored_execution].each { _1.set(status: :processed).persist!(timeline) }
 
                 trace!("completed stored_execution of timeline: #{timeline_key}, id: #{timeline_execution.id}")
-              rescue
-                # [timeline_execution, stored_execution].each { _1.set(status: :failed).persist!(timeline) }
-                trace!("failed execution of stored_execution of timeline: #{timeline_key}, id: #{timeline_execution.id}")
+              rescue StandardError
+                trace!("failed execution of stored_execution of timeline: #{timeline_key}, id: #{timeline_execution.id}, err: #{e}")
               end
             }
           end

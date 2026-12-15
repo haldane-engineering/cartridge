@@ -13,8 +13,11 @@ module Diderot
             # We should move the cover image generation to a pre-stop hook. A check most likely, but that seems to
             # functionally differ from what's being described here.
             execute_cover_image_generation = ->(game) { ->(_, _) { Processes::CoverImageGeneration.spawn!(game, provider) } }
-            spawn_processes!(available_games.map(&execute_cover_image_generation), blocking: true)
-            distribution_execution_processes = available_games.map(&->(game) {
+            spawn_processes!(
+              available_games.map(&execute_cover_image_generation),
+              blocking: true,
+            ) if available_games.present?
+            execution_processes = available_games.map(&->(game) {
               ->(_, _) {
                 provider.distribution_channels.each do |channel|
                   _, _ = provider.distribution_parameters_from_game(game, **route.context.parameters.merge(channel:))
@@ -24,7 +27,7 @@ module Diderot
                 end
               }
             })
-            spawn_processes!(distribution_execution_processes, blocking: true)
+            spawn_processes!(execution_processes, blocking: true) if execution_processes.present?
             changeset_concat(key: :distributed_game_ids, value: [])
           end
         end
