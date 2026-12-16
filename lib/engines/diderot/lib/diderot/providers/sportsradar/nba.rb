@@ -46,7 +46,7 @@ module Diderot
           ),
         }.freeze
         EVENT_TYPES_DURATION = { holistic: 6, fractional: 7 }
-        DISTRIBUTABLE_TEAMS = %w(Celtics Warriors Lakers Knicks 76ers)
+        DISTRIBUTABLE_TEAMS = %w(Celtics Warriors Lakers Knicks 76ers Spurs)
 
         # rubocop:disable Style/ClassMethodsDefinitions,
         def self.league
@@ -183,7 +183,7 @@ module Diderot
             },
             timezone: 'US/Eastern',
             images_provider: ::Diderot::Providers::Services::Sportsradar::Nba::ResourceAssetsManager.new,
-            events_prefix_gap: 2,
+            events_prefix_gap: 7,
             events_suffix_gap: 8,
             game_clock_attributes: {
               type:         :fractional,
