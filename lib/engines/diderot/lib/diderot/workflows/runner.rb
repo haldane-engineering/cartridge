@@ -12,7 +12,7 @@ module Diderot
       #     global: {
       #       provider_type:           :nba,
       #       executes_schedules_with: :internal,
-      #       date:                    Time.zone.yesterday - 1.day,
+      #       date:                    Time.zone.yesterday,
       #       fractional_distribution: true,
       #       composition:             %i(holistic fractional),
       #     },
