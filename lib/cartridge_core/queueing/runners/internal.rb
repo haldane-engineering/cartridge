@@ -29,7 +29,7 @@ module CartridgeCore
         end
 
         async def start!
-          task = Concurrent::TimerTask.new(execution_interval: 30, run_now: true) do
+          task = Concurrent::TimerTask.new(execution_interval: 60, run_now: true) do
             run!
           end
           task.execute
@@ -44,7 +44,7 @@ module CartridgeCore
           stored_executions = cache.get(execution_schedules: {
             status: CartridgeCore::Entities::EXECUTION_SCHEDULE_STATUSES[:scheduled],
             type:   :group,
-          }).dig(:execution_schedules)
+          }).fetch(:execution_schedules, [])
 
           stored_executions = stored_executions.map(&->(execution_json) {
             ::CartridgeCore::Entities::ExecutionSchedule.new(**execution_json)
@@ -73,7 +73,7 @@ module CartridgeCore
                 [timeline_execution, stored_execution].each { _1.set(status: :processed).persist!(timeline) }
 
                 trace!("completed stored_execution of timeline: #{timeline_key}, id: #{timeline_execution.id}")
-              rescue StandardError
+              rescue
                 trace!("failed execution of stored_execution of timeline: #{timeline_key}, id: #{timeline_execution.id}, err: #{e}")
               end
             }
