@@ -146,23 +146,12 @@ module Diderot
 
         def start_screen_capture!
           output_path = "#{game.assets_directory}/source/capture.mp4"
+          FileUtils.mkdir_p(File.dirname(output_path))
           trace!("out: #{game.assets_directory}")
-          out, err, status = record_screen!(output_path)
-          puts out
-          if err
-            require 'pry'
-            binding.pry
-            raise
-          end
-          # Periodically check for stream conclusion every 5 minutes
-          sleep 15
-          # loop do
-          #   sleep 300
-          #   if page.has_content?(configuration[:stream_ended_text])
-          #     end_stream!
-          #     break
-          #   end
-          # end
+
+          # TODO: async duration
+          # Fix chipped sound
+          _ = record_screen!(output_path, duration: 20)
           gracefully_shutdown_stream!(status.pid)
         end
 

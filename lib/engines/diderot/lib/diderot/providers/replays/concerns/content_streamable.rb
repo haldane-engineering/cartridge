@@ -56,28 +56,9 @@ module Diderot
               '-nostdin',
               '-loglevel',
               'warning',
-              '-thread_queue_size',
-              '1024',
-              '-f',
-              'x11grab',
-              '-draw_mouse',
-              '0',
-              '-framerate',
-              CAPTURE_FPS.to_s,
-              '-video_size',
-              "#{CAPTURE_WIDTH}x#{CAPTURE_HEIGHT}",
-              '-i',
-              "#{CAPTURE_DISPLAY}+0,0",
-              '-thread_queue_size',
-              '1024',
-              '-f',
-              'pulse',
-              '-i',
-              CAPTURE_AUDIO,
-              '-map',
-              '0:v',
-              '-map',
-              '1:a',
+              *capture_input_args,
+              *capture_map_args,
+              *capture_video_filters,
               '-c:v',
               'libx264',
               '-preset',
@@ -93,11 +74,12 @@ module Diderot
               '-ar',
               '48000',
               '-af',
-              'aresample=async=1', # keeps audio in sync with video
+              'aresample=async=1',
               '-movflags',
               '+faststart',
               *(duration ? ['-t', duration.to_f.ceil.to_s] : []),
               output_path,
+
             ]
             exec(cmd)
           end
@@ -148,7 +130,7 @@ module Diderot
           end
 
           def pause!
-            sleep 1.5
+            sleep 3
           end
 
           def teardown_browser!

@@ -153,8 +153,6 @@ module Diderot
             macos? ? ['-vf', "scale=#{CAPTURE_WIDTH}:-2"] : []
           end
 
-          # ---------- Chrome ----------
-
           def capture_chrome_arguments
             args = %w[
               --kiosk
