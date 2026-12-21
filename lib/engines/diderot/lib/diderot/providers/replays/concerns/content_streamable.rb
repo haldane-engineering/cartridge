@@ -11,6 +11,23 @@ module Diderot
           include Capybara::DSL
           include ::Diderot::Concerns::CommandTools::Brew
 
+          POPUNDER_PATTERNS = %w[
+            *popads.net*
+            *popcash.net*
+            *propellerads.com*
+            *onclickads.net*
+            *adsterra.com*
+            *exoclick.com*
+            *juicyads.com*
+            *hilltopads.net*
+            *adcash.com*
+            *clickadu.com*
+            *trafficjunky.net*
+            *doubleclick.net*
+            *googlesyndication.com*
+            *yamaexchange.com*
+          ].freeze
+
           def self.call(game, **opts) = new(game, **opts).call
 
           def initialize(game, provider: nil)
@@ -27,6 +44,7 @@ module Diderot
             setup_virtual_environment
             register_selenium_driver
             # then proceed
+            # harden_page!
             visit(configuration[:url])
             # streameast is loaded with ads -> so we have to switch to the actual view every time a link is clicked
             original_window = current_window
@@ -53,6 +71,7 @@ module Diderot
             }).compact
             halt!(:failed_replay_capture_error) if stream_links.empty?
             page.find(:xpath, stream_links.first.path).click
+            block_ad_scripts!
             switch_to_window(original_window)
             # wait for stream to load -> remember to factor in this buffer when pruning the stream -> or generally add this
             # as a padding to the slicing start and end points
@@ -69,53 +88,6 @@ module Diderot
 
           attr_reader :game, :provider
 
-          # def unmute_and_fullscreen_stream(original_window:)
-          #   # within_frame('iframe') do
-          #   #   find(:xpath, "//*[contains(text(), '#{configuration[:unmute_button_text]}')]").click
-          #   # end
-          #   # sleep 1.second
-          #   # switch_to_window(original_window)
-          #   # within_frame('iframe') do
-          #   #   stream_element = find('video', wait: 5)
-          #   #   page.execute_script(
-          #   #     "arguments[0].addEventListener('click', () => arguments[0].requestFullscreen(), { once: true });",
-          #   #     stream_element,
-          #   #   )
-          #   #   stream_element.click
-          #   #   switch_to_window(original_window)
-          #   # end
-          #   within_frame(find('iframe[src*="crack-nba"]', wait: 15)) do
-          #     page.execute_script(<<~JS)
-          #       // Remove known ad click-jacker IDs
-          #       const overlay = document.getElementById('dontfoid');
-          #       if (overlay) overlay.remove();
-          #       // Sweep and destroy any other massive transparent fixed overlays
-          #       document.querySelectorAll('div').forEach(el => {
-          #         const style = window.getComputedStyle(el);
-          #         if (style.position === 'fixed' && parseInt(style.zIndex) > 1000000) {
-          #           el.remove();
-          #         }
-          #       });
-          #     JS
-          #     if page.has_css?('#bigPlay', visible: true)
-          #       find('#bigPlay').click
-          #     else
-          #       find('#playBtn', wait: 5).click
-          #     end
-
-          #     page.execute_script(<<~JS)
-          #       const video = document.getElementById('video');
-          #       if (video) {
-          #         video.muted = false;
-          #         video.volume = 1.0;
-          #       }
-          #     JS
-          #     find('#fsBtn', wait: 5).click
-          #   end
-          #   # Switch back to the main window context after interaction
-          #   switch_to_window(original_window)
-          #   sleep 1.second
-          # end
           def unmute_and_fullscreen_stream(original_window:)
             # 1. Kill window.open at the browser context level for ALL frames
             page.driver.browser.execute_cdp(
@@ -279,6 +251,52 @@ module Diderot
             Capybara.current_session.driver.quit
           rescue StandardError => e
             Rails.logger.warn("[Streameast] browser teardown failed: #{e.class}: #{e.message}")
+          end
+
+          def block_ad_scripts!
+            browser = page.driver.browser
+            browser.execute_cdp('Network.enable')
+            browser.execute_cdp('Network.setBlockedURLs', urls: POPUNDER_PATTERNS)
+          end
+
+          def harden_page!
+            browser = page.driver.browser
+            browser.execute_cdp('Page.addScriptToEvaluateOnNewDocument', source: anti_popup_js)
+          end
+
+          def anti_popup_js
+            @anti_popup_js ||= <<~JS
+              // No new windows/tabs from JS
+              window.open = function () { return null; };
+
+              // Ignore click-type listeners attached to window/document/body (the "click anywhere" trap)
+              (function () {
+                const hijackEvents = ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart'];
+                const orig = EventTarget.prototype.addEventListener;
+                EventTarget.prototype.addEventListener = function (type, fn, opts) {
+                  const global = this === window || this === document ||
+                                 this === document.body || this === document.documentElement;
+                  if (global && hijackEvents.includes(type)) return;
+                  return orig.call(this, type, fn, opts);
+                };
+                ['onclick', 'onmousedown', 'onmouseup'].forEach(p => {
+                  try { Object.defineProperty(document, p, { set() {}, get() { return null; } }); } catch (e) {}
+                  try { Object.defineProperty(window,   p, { set() {}, get() { return null; } }); } catch (e) {}
+                });
+              })();
+
+              // Strip transparent full-page overlay links/divs once the DOM exists
+              document.addEventListener('DOMContentLoaded', () => {
+                document.querySelectorAll('a[target=_blank], div, iframe').forEach(el => {
+                  const s = getComputedStyle(el);
+                  if ((s.position === 'fixed' || s.position === 'absolute') &&
+                      parseInt(s.zIndex || 0) > 1000 &&
+                      el.offsetWidth >= innerWidth * 0.9 && el.offsetHeight >= innerHeight * 0.9) {
+                    el.remove();
+                  }
+                });
+              });
+            JS
           end
 
           def initial_stream_status = :queued
