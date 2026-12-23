@@ -82,12 +82,12 @@ module Diderot
               output_path,
             ]
             audio_cmd = capture_audio_command
-            return exec(cmd) unless audio_cmd
+            return exec(cmd).last unless audio_cmd
 
             exec([audio_cmd.first, '--version'])
             exec(%w[ffmpeg -version])
-            # TODO: move to command tools
-            Open3.pipeline(audio_cmd, cmd)
+
+            exec_pipeline(audio_cmd, cmd).last
           end
 
           def stop_screen_recording!(pid, timeout: 15)
@@ -103,14 +103,12 @@ module Diderot
 
           def register_selenium_driver
             Capybara.register_driver :selenium_chrome do |app|
-              options = Selenium::WebDriver::Chrome::Options.new
+              options = Selenium::WebDriver::Chrome::Options.new(exclude_switches: ['enable-automation'])
               options.add_argument('--disable-gpu')
               options.add_argument('--no-sandbox')
               options.add_argument('--window-size=1920,1080')
               options.add_preference('profile.default_content_setting_values.popups', 2)
               options.add_argument('--disable-blink-features=AutomationControlled')
-              options.exclude_switches
-              options.add_preference(:use_automation_extension, false)
               options.add_argument('--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36')
               options.add_argument('--kiosk') # no tabs, no address bar
               options.add_argument('--window-position=0,0')

@@ -5,7 +5,7 @@ require 'capybara/dsl'
 module Diderot
   module Providers
     module Replays
-      class Crackstreams
+      class Cstreams
         include Capybara::DSL
         include ::Diderot::Concerns::CommandTools::Brew
         include ::Diderot::Providers::Replays::Concerns::ContentStreamable
@@ -139,7 +139,7 @@ module Diderot
 
         def configuration
           @configuration ||= {
-            url:                'https://crackstreams.mx',
+            url:                ENV['DIDEROT_CSTREAMS_PROVIDER_URL'],
             nba_anchor_href:    '/league/nbaregular66',
             stream_load_buffer: 6.seconds,
             overlay_wrapper_id: '#videoPlayer',
@@ -155,7 +155,7 @@ module Diderot
 
           # TODO: async duration
           # Fix chipped sound
-          _ = record_screen!(output_path)
+          status = record_screen!(output_path)
           gracefully_shutdown_stream!(status.pid)
         end
 
