@@ -14,6 +14,14 @@ module Diderot
       def throttle!
         raise NotImplementedError
       end
+
+      def match_game_state?(*args)
+        raise NotImplementedError
+      end
+
+      def complete_game?(*args)
+        raise NotImplementedError
+      end
     end
   end
 end

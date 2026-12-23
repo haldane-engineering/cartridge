@@ -15,6 +15,10 @@ module Diderot
         @date_in_context ||= route.context.parameters.dig(:date) || Time.zone.today
       end
 
+      def streaming?
+        route.context.parameters[:streaming] == true
+      end
+
       def previously_scheduled_date?
         date_in_context < Time.zone.today
       end

@@ -6,16 +6,16 @@ module Diderot
       module Processes
         module ContinuousEnrichment
           class GameLogs < ::CartridgeCore::Entities::Stops::SpawnedProcess
-            def self.spawn!(*args) = new.spawn!(*args)
+            def self.spawn!(**args) = new.spawn!(**args)
 
-            # @param [Array<Int>] game_ids - target ids to be retrieved
+            # @param [::Diderot::Nba::Game] game - the target game
             # @param [::Diderot::Providers::Base] provider - contains the classes for game state inference.
             # @param [Symbol] desired_state, return to caller when the desired state is reahched
             # @param [Proc] oncomplete callback when the game status is changed
-            def spawn!(game_id, provider, desired_state, oncomplete)
+            def spawn!(game:, provider:, desired_state:, oncomplete: ->(_) {})
               loop do
-                if provider.match_game_state?(desired_state, game_id)
-                  upsert_game_log!(provider.game_class.find(game_id))
+                if provider.match_game_state?(desired_state, game)
+                  upsert_game_log!(game)
                     .tap(&->(log) { oncomplete.(log) })
                   break
                 end

@@ -4,7 +4,7 @@ module Diderot
   module Routes
     module SourcePopulation
       module Processes
-        module DiscreteEnrichment
+        module SerialEnrichment
           class GameLogs < ::CartridgeCore::Entities::Stops::SpawnedProcess
             def self.spawn!(*args) = new.spawn!(*args)
 

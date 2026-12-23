@@ -8,32 +8,30 @@ module CartridgeCore
     # can populate this from the config definition for any initializing varibles }  }
     # { current, }}
     # }
-    Reconciler = Struct.new(*%i(route stops tree_state sequence), keyword_init: true) do
+    Reconciler = Struct.new(*%i(route stops tree_state sequence pool), keyword_init: true) do
       # @param [Models::Stop] stops a list of stops we want execute concurrently
       # @returns [Models::Stop]
       def concurrently_execute_with_reconciliation!(actors, blocking = true)
-        pool = Concurrent::FixedThreadPool.new(actors.count)
-        promises = actors.map { |actor| Concurrent::Promises.future_on(pool) { Rails.application.executor.wrap(&actor) } }
+        @pool = Concurrent::FixedThreadPool.new(actors.count)
+        promises = actors.map { |actor| Concurrent::Promises.future_on(@pool) { Rails.application.executor.wrap(&actor) } }
         zipped = Concurrent::Promises.zip(*promises)
-        return zipped.value!.tap { shutdown!(pool) } if blocking
+        return zipped.value!.tap { shutdown!(@pool) } if blocking
 
-        zipped.on_resolution do |ok, _v, reason|
+        zipped.on_resolution do |ok, _, reason|
           Rails.logger.error(reason) unless ok
-          pool.shutdown
+          @pool.shutdown
         end
         promises
       rescue => e
-        shutdown!(pool)
+        shutdown!(@pool)
         raise e
       end
 
-      private
+      def shutdown!
+        return unless @pool
 
-      def shutdown!(pool)
-        return unless pool
-
-        pool.shutdown
-        pool.wait_for_termination
+        @pool.shutdown
+        @pool.wait_for_termination
       end
     end
   end

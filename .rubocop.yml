@@ -10,6 +10,8 @@ Style/MethodCallWithArgsParentheses:
 Style/SymbolArray:
   Enabled: true
   EnforcedStyle: percent
+Style/LambdaCall:
+  Enabled: false
 
 Layout/HashAlignment:
   EnforcedHashRocketStyle: table

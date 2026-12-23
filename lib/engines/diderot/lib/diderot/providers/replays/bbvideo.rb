@@ -2,27 +2,23 @@
 
 require 'tmpdir'
 require 'open-uri'
-# TODO:
-# require 'capybara/rails'
 
 module Diderot
   module Providers
     module Replays
-      class BasketballVideo
-        # include Capybara::DSL
+      class BbVideo
         include ::Diderot::Concerns::CommandTools::Brew
 
-        def self.call(game, **kwargs)
-          new(game, **kwargs).call
-        end
-
-        def initialize(game, provider:)
-          @game = game
+        # @param [Diderot::Providers::Base] provider only sportsradar available
+        #  for the moment.
+        def initialize(provider:)
           @provider = provider
-          @current_page = 1
         end
 
-        def call
+        # @param [::Diderot::Nba::Game] game - target game to be retrieved.
+        def call(game)
+          @current_page = 1
+          @game = game
           # Basketball video's container naming convention is away_team_name vs home_team_name
           # home_team = provider.decorators.dig(:team).decorate(game.home_team)
           # away_team = provider.decorators.dig(:team).decorate(game.away_team)
@@ -43,7 +39,6 @@ module Diderot
           return unless game_path_container
 
           # visit the next path (append the extracted game path to the base uri) and find the exact video link for the full game
-          # e.g https://basketball-video.com/san-antonio-spurs-vs-oklahoma-city-thunder-game-1-full-game-replay-nba-playoffs-may-18-2026
           game_path = game_path_container['href']
           html_content = Nokogiri::HTML(safely_open(URI.parse("#{configuration[:url]}#{game_path}")))
           # The button with the full game is typically the first one containing the text "Watch"
@@ -72,7 +67,15 @@ module Diderot
           # yt_dlp_flags = '--socket-timeout 60 --fragment-retries 50 --retries 10'
           source_dir = File.join(tmpdir, 'source')
           FileUtils.mkdir_p(source_dir)
-          yt_dlp_flags = %w[--external-downloader=aria2c --socket-timeout 60 --fragment-retries 50 --retries 10]
+          yt_dlp_flags = %w[
+            --external-downloader=aria2c
+            --socket-timeout
+            60
+            --fragment-retries
+            50
+            --retries
+            10
+          ]
           system(
             'yt-dlp',
             '-f best[protocol=https]/best[protocol!=m3u8_native][protocol!=http_dash_segments]',
@@ -93,7 +96,7 @@ module Diderot
 
         def configuration
           @configuration ||= {
-            url:                      'https://basketball-video.com',
+            url:                      ENV['DIDEROT_BBVIDEO_PROVIDER_URL'],
             game_link_container_text: 'Watch',
             okru_video_base:          'https://ok.ru/video', # ex: https://ok.ru/video/14564061022892
             max_page_retries:         8,

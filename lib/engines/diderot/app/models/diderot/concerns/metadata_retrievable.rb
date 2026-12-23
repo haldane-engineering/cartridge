@@ -3,7 +3,6 @@
 module Diderot
   module Concerns
     module MetadataRetrievable
-      
       def meta(key) = metadata.dig(*key.split('.'))
     end
   end
