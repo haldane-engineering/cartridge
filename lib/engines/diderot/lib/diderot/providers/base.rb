@@ -10,6 +10,10 @@ module Diderot
       def generate_highlight_fragments(*args)
         raise NotImplementedError
       end
+
+      def throttle!
+        raise NotImplementedError
+      end
     end
   end
 end
