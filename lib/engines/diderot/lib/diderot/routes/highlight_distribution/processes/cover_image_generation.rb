@@ -4,7 +4,7 @@ module Diderot
   module Routes
     module HighlightDistribution
       module Processes
-        class CoverImageGeneration
+        class CoverImageGeneration < CartridgeCore::Entities::Stops::SpawnedProcess
           include Diderot::Concerns::CommandTools::Python
           include ::Diderot::Concerns::ExternalRequestable
 

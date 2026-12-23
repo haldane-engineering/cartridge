@@ -40,7 +40,7 @@ module Diderot
             stream_and_capture!
           ensure
             teardown_browser!
-            stop_virtual_display!
+            teardown_virtual_environment
           end
 
           private
@@ -48,8 +48,7 @@ module Diderot
           # @param [String] output_path
           # @param [Numeric, nil] duration seconds to record; nil = until stopped
           # @return [Integer] process id for screen capture
-
-          def record_screen!(output_path, duration: nil)
+          def record_screen!(output_path, duration: 60)
             cmd = [
               'ffmpeg',
               '-y',
@@ -59,6 +58,8 @@ module Diderot
               *capture_input_args,
               *capture_map_args,
               *capture_video_filters,
+              '-r',
+              CAPTURE_FPS.to_s,
               '-c:v',
               'libx264',
               '-preset',
@@ -72,19 +73,23 @@ module Diderot
               '-b:a',
               '128k',
               '-ar',
-              '48000',
+              CAPTURE_AUDIO_RATE.to_s,
               '-af',
               'aresample=async=1',
               '-movflags',
               '+faststart',
               *(duration ? ['-t', duration.to_f.ceil.to_s] : []),
               output_path,
-
             ]
-            exec(cmd)
+            audio_cmd = capture_audio_command
+            return exec(cmd) unless audio_cmd
+
+            exec([audio_cmd.first, '--version'])
+            exec(%w[ffmpeg -version])
+            # TODO: move to command tools
+            Open3.pipeline(audio_cmd, cmd)
           end
 
-          # SIGINT lets ffmpeg finalize the MP4; SIGKILL leaves it unplayable.
           def stop_screen_recording!(pid, timeout: 15)
             Process.kill('INT', pid)
             waiter = Process.detach(pid)
@@ -102,7 +107,6 @@ module Diderot
               options.add_argument('--disable-gpu')
               options.add_argument('--no-sandbox')
               options.add_argument('--window-size=1920,1080')
-              # Hide the "Chrome is being controlled by automated software" banner
               options.add_preference('profile.default_content_setting_values.popups', 2)
               options.add_argument('--disable-blink-features=AutomationControlled')
               options.exclude_switches
@@ -130,7 +134,7 @@ module Diderot
           end
 
           def pause!
-            sleep 3
+            sleep 5
           end
 
           def teardown_browser!

@@ -11,6 +11,10 @@ module Diderot
         include ::Diderot::Providers::Replays::Concerns::ContentStreamable
         include CartridgeCore::Services::Concerns::Tracing
 
+        # ::Diderot::Providers::Replays::Crackstreams.call(
+        #   ::Diderot::Nba::Game.find(166),
+        #   provider: ::Diderot::Providers::Sportsradar::Nba.new,
+        # )
         def self.call(game, **opts) = new(game, **opts).call
 
         def initialize(game, provider: nil)
@@ -145,13 +149,13 @@ module Diderot
         end
 
         def start_screen_capture!
-          output_path = "#{game.assets_directory}/source/capture.mp4"
+          output_path = "#{game.assets_directory}/source/out.mp4"
           FileUtils.mkdir_p(File.dirname(output_path))
           trace!("out: #{game.assets_directory}")
 
           # TODO: async duration
           # Fix chipped sound
-          _ = record_screen!(output_path, duration: 20)
+          _ = record_screen!(output_path)
           gracefully_shutdown_stream!(status.pid)
         end
 

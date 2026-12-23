@@ -4,7 +4,7 @@ module Diderot
   module Routes
     module SourcePopulation
       module Processes
-        class TeamMembershipEnrichment
+        class TeamMembershipEnrichment < CartridgeCore::Entities::Stops::SpawnedProcess
           def self.spawn!(*args) = new.spawn!(*args)
 
           def spawn!(team_membership_id, provider, attributes)

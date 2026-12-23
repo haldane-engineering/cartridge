@@ -10,6 +10,8 @@ module Diderot
           CAPTURE_WIDTH  = 1920
           CAPTURE_HEIGHT = 1080
           CAPTURE_FPS    = 30
+          CAPTURE_AUDIO_RATE     = 48_000
+          CAPTURE_AUDIO_CHANNELS = 2
 
           # Linux
           DISPLAY_NUM = 99
@@ -45,9 +47,8 @@ module Diderot
           end
 
           def setup_macos_environment
-            unless command_output('SwitchAudioSource -a -t output').include?(MAC_AUDIO_DEVICE)
-              raise "#{MAC_AUDIO_DEVICE} not found. Install with: brew install blackhole-2ch switchaudio-osx"
-            end
+            err = "#{MAC_AUDIO_DEVICE} not found. Install with: brew install blackhole-2ch switchaudio-osx"
+            raise err if command_output('SwitchAudioSource -a -t output').exclude?(MAC_AUDIO_DEVICE)
 
             @previous_audio_output = command_output('SwitchAudioSource -c -t output').strip
             exec(%(SwitchAudioSource -s "#{MAC_AUDIO_DEVICE}" -t output))
@@ -107,45 +108,87 @@ module Diderot
           end
 
           def capture_input_args
-            if macos?
-              [
-                '-thread_queue_size',
-                '1024',
-                '-f',
-                'avfoundation',
-                '-capture_cursor',
-                '0',
-                '-framerate',
-                CAPTURE_FPS.to_s,
-                '-i',
-                "#{MAC_SCREEN}:#{MAC_AUDIO_DEVICE}",
-              ]
-            else
-              [
-                '-thread_queue_size',
-                '1024',
-                '-f',
-                'x11grab',
-                '-draw_mouse',
-                '0',
-                '-framerate',
-                CAPTURE_FPS.to_s,
-                '-video_size',
-                "#{CAPTURE_WIDTH}x#{CAPTURE_HEIGHT}",
-                '-i',
-                ":#{DISPLAY_NUM}.0+0,0",
-                '-thread_queue_size',
-                '1024',
-                '-f',
-                'pulse',
-                '-i',
-                "#{PULSE_SINK}.monitor",
-              ]
-            end
+            return macos_input_args if macos?
+
+            linux_input_args
+          end
+
+          def macos_input_args
+            @macos_input_args ||= [
+              '-thread_queue_size',
+              '1024',
+              '-f',
+              'avfoundation',
+              '-capture_cursor',
+              '0',
+              '-framerate',
+              CAPTURE_FPS.to_s,
+              '-pixel_format',
+              'uyvy422',
+              '-i',
+              "#{MAC_SCREEN}:none",
+              # Audio arrives as raw PCM on stdin from capture_audio_command (sox).
+              '-thread_queue_size',
+              '1024',
+              '-f',
+              'f32le',
+              '-ar',
+              CAPTURE_AUDIO_RATE.to_s,
+              '-ac',
+              CAPTURE_AUDIO_CHANNELS.to_s,
+              '-i',
+              'pipe:0',
+            ]
+          end
+
+          def capture_audio_command
+            return unless macos?
+
+            [
+              'sox',
+              '-q',
+              '-t',
+              'coreaudio',
+              MAC_AUDIO_DEVICE,
+              '-t',
+              'raw',
+              '-e',
+              'floating-point',
+              '-b',
+              '32',
+              '-r',
+              CAPTURE_AUDIO_RATE.to_s,
+              '-c',
+              CAPTURE_AUDIO_CHANNELS.to_s,
+              '-',
+            ]
+          end
+
+          def linux_input_args
+            @linux_input_args ||= [
+              '-thread_queue_size',
+              '1024',
+              '-f',
+              'x11grab',
+              '-draw_mouse',
+              '0',
+              '-framerate',
+              CAPTURE_FPS.to_s,
+              '-video_size',
+              "#{CAPTURE_WIDTH}x#{CAPTURE_HEIGHT}",
+              '-i',
+              ":#{DISPLAY_NUM}.0+0,0",
+              '-thread_queue_size',
+              '1024',
+              '-f',
+              'pulse',
+              '-i',
+              "#{PULSE_SINK}.monitor",
+            ]
           end
 
           def capture_map_args
-            macos? ? ['-map', '0:v', '-map', '0:a'] : ['-map', '0:v', '-map', '1:a']
+            ['-map', '0:v', '-map', '1:a']
           end
 
           # Retina screens capture at native resolution; normalise to 1080p-ish width.
