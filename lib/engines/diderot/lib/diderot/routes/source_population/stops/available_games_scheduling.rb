@@ -10,9 +10,9 @@ module Diderot
 
           def call
             game_class = previously_scheduled_date? ? provider.game_class : provider.game_class.unplayed
-            available_game_ids = route_state_get(:game_availabilities)[date_in_context.to_s]
-            # Refactor this to a Cartridge Hook: TODO
-            available_game_ids = provider.filter_available_game_ids!(available_game_ids)
+            # available_game_ids = route_state_get(:game_availabilities)[date_in_context.to_s]
+            # # Refactor this to a Cartridge Hook: TODO
+            # available_game_ids = provider.filter_available_game_ids!(available_game_ids)
             available_games = game_class.where(id: available_game_ids)
             return changeset_add(key: :available_game_ids, value: available_game_ids) if previously_scheduled_date?
 
@@ -39,7 +39,6 @@ module Diderot
                 schedule_timeline_execution!(ctx, **exec_ctx).id
               })
             end
-
             changeset_add(key: :scheduled_game_execution_ids, value: scheduled_game_execution_ids)
           end
         end

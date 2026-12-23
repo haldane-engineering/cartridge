@@ -5,7 +5,6 @@ module Diderot
     module SourcePopulation
       module Stops
         class GameReplaysRetrieval < Diderot::Routes::ApplicableStop
-          
           def call
             # TODO: this stop should take a parameter specifying with replay source should be engaged
             # retrieve_source: :replay || :stream -> provider selects as fit.
@@ -17,7 +16,6 @@ module Diderot
                 changeset_concat(key: :downloaded_game_ids, value: [game.id])
               }
             }
-
             spawn_processes!(available_games.map(&retrieve_urls), blocking: true)
             changeset_add(key: :downloaded_game_ids, value: available_game_ids)
           end

@@ -58,6 +58,8 @@ module Diderot
           end
           opts[:spawn] ? Open3.popen3(cmd) : Open3.capture3(*cmd, **opts.slice(*%i(stdin_data binmode)))
         end
+
+        def exec_pipeline(*cmds) = Open3.pipeline(*cmds)
       end
     end
   end

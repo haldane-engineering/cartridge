@@ -4,11 +4,11 @@ module Diderot
   module Routes
     module HighlightDistribution
       module Processes
-        class DistributionChannelDispatch
+        class DistributionChannelDispatch < CartridgeCore::Entities::Stops::SpawnedProcess
           include Diderot::Concerns::CommandTools::Python
 
           # Diderot::Routes::HighlightDistribution::Processes::DistributionChannelDispatch.spawn!(
-          #   Diderot::Nba::Game.find(105),
+          #   Diderot::Nba::Game.find(131),
           #   :youtube,
           #   Diderot::Providers::Sportsradar::Nba.new,
           #   fractional_distribution: true,

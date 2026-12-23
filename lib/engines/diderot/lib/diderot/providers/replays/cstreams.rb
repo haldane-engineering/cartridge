@@ -5,12 +5,16 @@ require 'capybara/dsl'
 module Diderot
   module Providers
     module Replays
-      class Crackstreams
+      class Cstreams
         include Capybara::DSL
         include ::Diderot::Concerns::CommandTools::Brew
         include ::Diderot::Providers::Replays::Concerns::ContentStreamable
         include CartridgeCore::Services::Concerns::Tracing
 
+        # ::Diderot::Providers::Replays::Crackstreams.call(
+        #   ::Diderot::Nba::Game.find(166),
+        #   provider: ::Diderot::Providers::Sportsradar::Nba.new,
+        # )
         def self.call(game, **opts) = new(game, **opts).call
 
         def initialize(game, provider: nil)
@@ -135,7 +139,7 @@ module Diderot
 
         def configuration
           @configuration ||= {
-            url:                'https://crackstreams.mx',
+            url:                ENV['DIDEROT_CSTREAMS_PROVIDER_URL'],
             nba_anchor_href:    '/league/nbaregular66',
             stream_load_buffer: 6.seconds,
             overlay_wrapper_id: '#videoPlayer',
@@ -145,13 +149,13 @@ module Diderot
         end
 
         def start_screen_capture!
-          output_path = "#{game.assets_directory}/source/capture.mp4"
+          output_path = "#{game.assets_directory}/source/out.mp4"
           FileUtils.mkdir_p(File.dirname(output_path))
           trace!("out: #{game.assets_directory}")
 
           # TODO: async duration
           # Fix chipped sound
-          _ = record_screen!(output_path, duration: 20)
+          status = record_screen!(output_path)
           gracefully_shutdown_stream!(status.pid)
         end
 
