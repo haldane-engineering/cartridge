@@ -59,11 +59,10 @@ module Diderot
 
           def ___legacy__partition_fragments_into_fractions!(fragments)
             slice_count = @provider.game_clock_attributes.dig(*%i(fraction count))
-            upper_bound, lower_bound = @provider.game_clock_attributes.dig(*%i(
+            _, _ = @provider.game_clock_attributes.dig(*%i(
               fraction
               bounds
             )).values_at(*%i(upper lower))
-            full_game_clock_range = upper_bound
             fragments_dup = fragments.dup
             (1..slice_count).map do |fraction|
               first_upper_index = compute_bound_indices(fragments_dup, upper_bounds, fraction - 1).sort.first
@@ -96,8 +95,10 @@ module Diderot
           end
 
           def assign_game_clock!(line, fragment)
-            matches = line.match(/lavfi\.ocr\.text=(\d+:\d+|\d+\.\d+)/)
-            fragment.game_clock = line.split('=').last if matches.present?
+            # extract only the clock token so stray neighbouring digits (e.g. "1 7:43 24") don't pollute the reading
+            ocr_text = line.split('=', 2).last.to_s
+            clock = ocr_text[/(?<![\d:.])(?:1[0-2]|\d):[0-5]\d(?![\d:.])|(?<![\d:.])\d{1,2}\.\d(?![\d:.])/]
+            fragment.game_clock = clock if clock
             fragment
           end
         end

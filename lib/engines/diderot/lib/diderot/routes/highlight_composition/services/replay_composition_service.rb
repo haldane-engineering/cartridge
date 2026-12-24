@@ -47,6 +47,7 @@ module Diderot
               # each fragment
               highlight_generation_args = { fragment_class: Fragment, game_logs:, timestamps: ctx.payload }
               fragments = @provider.generate_highlight_fragments(**highlight_generation_args).select(&:success?)
+              fragments = fragments.sort_by { [_1.period, _1.real_video_time.to_i] }
               fragments.each.with_index do |fragment, index|
                 trace!("extracting fragment: #{index + 1}/#{fragments.size} slug: #{fragment.slug}")
                 cmd = <<~cmd
@@ -117,7 +118,7 @@ module Diderot
           end
 
           def cache_key_for(game)
-            ['-fragments', game.full_identifier, game.scheduled_at]
+            ['--fragments', game.full_identifier, game.scheduled_at]
           end
 
           class ReplayCompositionError < StandardError; end

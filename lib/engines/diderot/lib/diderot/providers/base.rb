@@ -10,6 +10,18 @@ module Diderot
       def generate_highlight_fragments(*args)
         raise NotImplementedError
       end
+
+      def throttle!
+        raise NotImplementedError
+      end
+
+      def match_game_state?(*args)
+        raise NotImplementedError
+      end
+
+      def complete_game?(*args)
+        raise NotImplementedError
+      end
     end
   end
 end

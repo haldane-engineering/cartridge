@@ -48,7 +48,7 @@ module Diderot
           # @param [String] output_path
           # @param [Numeric, nil] duration seconds to record; nil = until stopped
           # @return [Integer] process id for screen capture
-          def record_screen!(output_path, duration: 60)
+          def record_screen!(output_path)
             cmd = [
               'ffmpeg',
               '-y',
@@ -77,8 +77,7 @@ module Diderot
               '-af',
               'aresample=async=1',
               '-movflags',
-              '+faststart',
-              *(duration ? ['-t', duration.to_f.ceil.to_s] : []),
+              'frag_keyframe+empty_moov+faststart+default_base_moof',
               output_path,
             ]
             audio_cmd = capture_audio_command
@@ -113,7 +112,6 @@ module Diderot
               options.add_argument('--kiosk') # no tabs, no address bar
               options.add_argument('--window-position=0,0')
               options.add_argument('--autoplay-policy=no-user-gesture-required')
-              options.add_argument('--disable-infobars')
               Capybara::Selenium::Driver.new(app, browser: :chrome, options:) # headless_chrome in prod
             end
             Capybara.default_driver = :selenium_chrome

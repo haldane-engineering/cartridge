@@ -27,9 +27,12 @@ module Diderot
           distributable_teams
           provision_player_photo
           format_gametime
+          exec_request_buffer
+          pbp_states
         ).freeze
 
         DISTRIBUTION_CHANNELS = %i(youtube).index_with(&:itself)
+        PBP_STATES = %i(complete inprogress closed).index_with(&:itself)
         HIGHLIGHTABLE_EVENT_TYPES = {
           holistic:   %w(twopointmade threepointmade technicalfoul block freethrowmade),
           fractional: %w(
@@ -84,6 +87,14 @@ module Diderot
         def fetch_player_information(player)
           response = exec_request(URI("#{configuration.settings.dig(:base_url)}/players/#{player.external_id}/profile.json"))
           JSON.parse(response)
+        end
+
+        def pbp_attribtutes_for(game)
+          game_pbp = fetch_game_play_by_play(game)
+          game_log_attributes = formatter.game_log_attributes_from_json(game_pbp, game)
+          game_box_score = fetch_game_box_score(game)
+          box_score_attributes = formatter.box_score_attributes_from_json(game_box_score)
+          game_log_attributes.merge(box_score: box_score_attributes).except(*%w(id))
         end
 
         def generate_highlight_fragments(fragment_class:, game_logs:, timestamps:)
@@ -153,6 +164,18 @@ module Diderot
 
         def formatter = Formatter.new(configuration)
 
+        def throttle!(buffer: nil)
+          sleep buffer || configuration[:exec_request_buffer]
+        end
+
+        def match_game_state?(desired_state, game)
+          game.game_log.status.to_sym == desired_state
+        end
+
+        def complete_game?
+          %i(complete closed).include?(game.game_log.status.to_sym)
+        end
+
         def configuration
           @configuration ||= ProviderConfiguration.new(
             team_class: ::Diderot::Nba::Team,
@@ -162,9 +185,11 @@ module Diderot
             game_log_class: ::Diderot::Nba::GameLog,
             approximate_game_length: 3.hours,
             request_error_classes: [ProviderTransportError],
-            replay_url_retriever: internal_replay_url_retriever,
+            replay_url_retriever: ->(context) { internal_replay_url_retriever(context) },
             distributable_teams: DISTRIBUTABLE_TEAMS,
             format_gametime: ->(time) { time.in_time_zone('America/New_York') },
+            exec_request_buffer: 5.seconds,
+            pbp_states: PBP_STATES,
             provision_player_photo: ->(reference) {
               "https://cdn.nba.com/headshots/nba/latest/1040x760/#{reference}.png"
             },
@@ -285,9 +310,13 @@ module Diderot
 
         def highlightable_event_types = HIGHLIGHTABLE_EVENT_TYPES.values.flatten.uniq
 
-        def internal_replay_url_retriever
-          @internal_replay_url_retriever ||=
-            "Diderot::Providers::Replays::#{phantombox_enabled? ? "StreamEast" : "BasketballVideo"}".constantize
+        # @param [Symbol] context one of :stream || :replay
+        def internal_replay_url_retriever(context)
+          @internal_replay_url_retriever ||= if context == :stream
+            ::Diderot::Providers::Replays::Cstreams.new(provider: self)
+          else
+            ::Diderot::Providers::Replays::Bbvideo.new(provider: self)
+          end
         end
 
         def phantombox_enabled?
