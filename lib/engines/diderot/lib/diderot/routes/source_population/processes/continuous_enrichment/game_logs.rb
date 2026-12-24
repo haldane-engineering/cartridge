@@ -35,7 +35,7 @@ module Diderot
                 game_log = provider.game_log_class.find_or_create_by(game_id: game.id)
                 log_attributes = provider.pbp_attributes_for(game)
                 if game_log.status != log_attributes['status']
-                  game_log.update(**log_attributes.except)
+                  game_log.update(**log_attributes.except(*%w(id)))
                   game.update(game_log_id: game_log.id)
                 end
               end

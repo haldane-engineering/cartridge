@@ -34,7 +34,8 @@ module Diderot
             *yamaexchange.com*
           ].freeze
 
-          def call
+          def call(game)
+            @game = game
             setup_virtual_environment
             register_selenium_driver
             stream_and_capture!

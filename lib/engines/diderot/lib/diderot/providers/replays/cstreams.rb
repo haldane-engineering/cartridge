@@ -17,8 +17,7 @@ module Diderot
         # )
         def self.call(game, **opts) = new(game, **opts).call
 
-        def initialize(game, provider: nil)
-          @game = game
+        def initialize(provider: nil)
           @provider = provider
           @stream_status = initial_stream_status
         end
