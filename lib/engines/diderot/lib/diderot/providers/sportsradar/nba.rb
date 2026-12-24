@@ -48,8 +48,9 @@ module Diderot
             threepointmiss
           ),
         }.freeze
-        EVENT_TYPES_DURATION = { holistic: 4, fractional: 5 }
-        DISTRIBUTABLE_TEAMS = %w(Warriors Lakers Knicks 76ers Spurs Celtics)
+        EVENT_TYPES_DURATION = { holistic: 3, fractional: 3 }
+        # DISTRIBUTABLE_TEAMS = %w(Warriors Lakers Knicks 76ers Spurs Celtics)
+        DISTRIBUTABLE_TEAMS = %w(Warriors)
 
         # rubocop:disable Style/ClassMethodsDefinitions,
         def self.league
@@ -89,7 +90,7 @@ module Diderot
           JSON.parse(response)
         end
 
-        def pbp_attribtutes_for(game)
+        def pbp_attributes_for(game)
           game_pbp = fetch_game_play_by_play(game)
           game_log_attributes = formatter.game_log_attributes_from_json(game_pbp, game)
           game_box_score = fetch_game_box_score(game)
@@ -116,7 +117,13 @@ module Diderot
             start = time_fragment.real_video_time.to_i - configuration.events_prefix_gap
             composition_group = infer_composition_group_for_event(event)
             stop = time_fragment.real_video_time.to_i + EVENT_TYPES_DURATION[composition_group]
-            fragment.assign_attributes!(start:, stop:, status: :success, id: SecureRandom.hex(8))
+            fragment.assign_attributes!(
+              start:,
+              stop:,
+              status: :success,
+              id: SecureRandom.hex(8),
+              real_video_time: time_fragment.real_video_time.to_i,
+            )
           end
         end
 
@@ -170,6 +177,8 @@ module Diderot
 
         def match_game_state?(desired_state, game)
           game.game_log.status.to_sym == desired_state
+        rescue
+          false
         end
 
         def complete_game?
@@ -208,7 +217,7 @@ module Diderot
             },
             timezone: 'US/Eastern',
             images_provider: ::Diderot::Providers::Services::Sportsradar::Nba::ResourceAssetsManager.new,
-            events_prefix_gap: 4,
+            events_prefix_gap: 3,
             events_suffix_gap: 8,
             game_clock_attributes: {
               type:         :fractional,

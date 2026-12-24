@@ -6,7 +6,7 @@ require 'open-uri'
 module Diderot
   module Providers
     module Replays
-      class BbVideo
+      class Bbvideo
         include ::Diderot::Concerns::CommandTools::Brew
 
         # @param [Diderot::Providers::Base] provider only sportsradar available

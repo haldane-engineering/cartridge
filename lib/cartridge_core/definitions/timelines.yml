@@ -38,6 +38,7 @@ timelines:
           game_logs_retrieval:
             index: 2
             name: game_logs_retrieval
+            spawns_processes: true
             checks:
               - required: []
                 using: game_logs_retrieval/check
