@@ -14,7 +14,7 @@ module Diderot
             downloaded_game_ids = state_get(:downloaded_game_ids)
             # successfully_composed_game_ids = downloaded_game_ids
             logs = provider.game_log_class.where(game_id: downloaded_game_ids)
-            composable_game_ids = logs.map(&:game_id) - (state_get(:composed_game_ids) || [])
+            composable_game_ids = logs.map(&:game_id) - (state_get(:composed_game_ids) || []).uniq
             composable_game_actors = composable_game_ids.map(&method(:compose_game_replay!))
             # the spawned processes return an array of successfully composed scheduled executions
             spawn_processes!(composable_game_actors, blocking: true)

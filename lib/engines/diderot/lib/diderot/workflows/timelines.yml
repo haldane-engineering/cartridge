@@ -62,6 +62,7 @@ timelines:
             index: 3
             name: game_logs_retrieval
             schedules_execution: true
+            spawns_processes: true
             checks:
               - required: []
                 using: game_logs_retrieval/check

@@ -14,7 +14,7 @@ module Diderot
               provider.game_class.where(id: game_ids).find_each do |game|
                 ActiveRecord::Base.transaction do
                   game_log_attributes = provider.pbp_attributes_for(game)
-                  game_log = provider.game_log_class.create!(**game_log_attributes)
+                  game_log = provider.game_log_class.find_or_create_by(**game_log_attributes.except(*%w(id)))
                   game.update(game_log_id: game_log.id)
                 end
                 provider.throttle!
