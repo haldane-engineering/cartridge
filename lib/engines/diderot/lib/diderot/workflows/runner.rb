@@ -13,7 +13,7 @@ module Diderot
       #       provider_type:           :nba,
       #       executes_schedules_with: :internal,
       #       date:                    Time.zone.yesterday,
-      #       fractional_distribution: true,
+      #       streaming: false
       #       composition:             %i(holistic fractional),
       #     },
       #   },

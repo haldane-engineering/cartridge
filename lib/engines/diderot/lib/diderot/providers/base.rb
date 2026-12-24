@@ -22,6 +22,10 @@ module Diderot
       def complete_game?(*args)
         raise NotImplementedError
       end
+
+      def pbp_attributes_for(*args)
+        raise NotImplementedError
+      end
     end
   end
 end

@@ -13,9 +13,8 @@ module Diderot
             def spawn!(game_ids, provider)
               available_games = provider.game_class.where(id: game_ids)
               retrieve_urls = lambda { |game|
-                ->(_, _) {
+                -> {
                   provider.replay_url_retriever.(:replay).call(game)
-                  changeset_concat(key: :downloaded_game_ids, value: [game.id])
                 }
               }
               @reconciler.concurrently_execute_with_reconciliation!(available_games.map(&retrieve_urls), true)

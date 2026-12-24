@@ -49,7 +49,8 @@ module Diderot
           ),
         }.freeze
         EVENT_TYPES_DURATION = { holistic: 4, fractional: 5 }
-        DISTRIBUTABLE_TEAMS = %w(Warriors Lakers Knicks 76ers Spurs Celtics)
+        # DISTRIBUTABLE_TEAMS = %w(Warriors Lakers Knicks 76ers Spurs Celtics)
+        DISTRIBUTABLE_TEAMS = %w(Warriors)
 
         # rubocop:disable Style/ClassMethodsDefinitions,
         def self.league
@@ -89,7 +90,7 @@ module Diderot
           JSON.parse(response)
         end
 
-        def pbp_attribtutes_for(game)
+        def pbp_attributes_for(game)
           game_pbp = fetch_game_play_by_play(game)
           game_log_attributes = formatter.game_log_attributes_from_json(game_pbp, game)
           game_box_score = fetch_game_box_score(game)

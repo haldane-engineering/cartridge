@@ -15,7 +15,7 @@ module CartridgeCore
         @pool = Concurrent::FixedThreadPool.new(actors.count)
         promises = actors.map { |actor| Concurrent::Promises.future_on(@pool) { Rails.application.executor.wrap(&actor) } }
         zipped = Concurrent::Promises.zip(*promises)
-        return zipped.value!.tap { shutdown!(@pool) } if blocking
+        return zipped.value!.tap { shutdown! } if blocking
 
         zipped.on_resolution do |ok, _, reason|
           Rails.logger.error(reason) unless ok
@@ -23,7 +23,7 @@ module CartridgeCore
         end
         promises
       rescue => e
-        shutdown!(@pool)
+        shutdown!
         raise e
       end
 
