@@ -15,7 +15,8 @@ module Diderot
           REQUIRED_MATCHES = 3
           POSITION_TOLERANCE = 40
           TEXT_LOCATION_INDEX = 11
-          BASE_CROP_PADDING = 6
+          NEIGHBOUR_GAP = 2
+          MAX_CLOCK_LENGTH = 5
 
           def initialize(source_path:, game:, provider:)
             @source_path = source_path
@@ -68,38 +69,64 @@ module Diderot
 
               matches.select!(&->(match) { match_box_position?(match, box) })
               matches << box
-              return box if matches.size <= REQUIRED_MATCHES
+              return box if matches.size >= REQUIRED_MATCHES
             end
+
+            nil
           end
 
           def match_box_position?(match, box)
-            match[:left] - box[:left] <= POSITION_TOLERANCE && match[:top] - box[:top] <= POSITION_TOLERANCE
+            (match[:left] - box[:left]).abs <= POSITION_TOLERANCE &&
+              (match[:top] - box[:top]).abs <= POSITION_TOLERANCE
           end
 
           def detect_clock_box(probe_path)
             stdout, _, status = py_exec("tesseract '#{probe_path}' stdout --psm 11 tsv")
             return unless status.success?
 
-            row_entries = stdout.lines.drop(1).map(&->(line) { line.chomp.split("\t") })
             # columns: ...left(6) top(7) width(8) height(9) conf(10) text(11)
-            row = row_entries.find(&->(cols) {
-              cols[TEXT_LOCATION_INDEX]&.match?(@provider.game_clock_attributes[:pattern])
-            })
-            return unless row
+            words = stdout.lines.drop(1).filter_map(&->(line) {
+              cols = line.chomp.split("\t")
+              text = cols[TEXT_LOCATION_INDEX]&.strip
+              next if text.blank? || cols[10].to_f.negative?
 
-            left, top, width, height = row[6..9].map(&:to_i)
-            pad_clock_box(left:, top:, width:, height:)
+              left, top, width, height = cols[6..9].map(&:to_i)
+              { left:, top:, width:, height:, text: }
+            })
+
+            clock = words.find(&->(word) { word[:text].match?(@provider.game_clock_attributes[:pattern]) })
+            return unless clock
+
+            neighbours = words.reject(&->(word) { word.equal?(clock) }).select(&->(word) { same_line?(clock, word) })
+            pad_clock_box(clock, neighbours:)
           end
 
-          def pad_clock_box(left:, top:, width:, height:)
-            pad_left = (height * 2.2).round
-            pad_rest = (height * 0.25).round
+          def same_line?(clock, word)
+            overlap = [clock[:top] + clock[:height], word[:top] + word[:height]].min - [clock[:top], word[:top]].max
+            overlap >= clock[:height] * 0.5
+          end
+
+          def pad_clock_box(clock, neighbours:)
+            left, top, width, height, text = clock.values_at(*%i(left top width height text))
+            right = left + width
+            char_width = width.to_f / text.length
+            margin = (height * 0.25).round
+            pad_left = (([MAX_CLOCK_LENGTH - text.length, 0].max * char_width) + margin).round
+
+            left_limit = neighbours.select(&->(word) { word[:left] + word[:width] <= left })
+              .map(&->(word) { word[:left] + word[:width] + NEIGHBOUR_GAP }).max || 0
+            right_limit = neighbours.select(&->(word) { word[:left] >= right })
+              .map(&->(word) { word[:left] - NEIGHBOUR_GAP }).min
+
+            padded_left = [left - pad_left, left_limit, 0].max
+            padded_right = [right + margin, right_limit].compact.min
+            padded_top = [top - margin, 0].max
 
             {
-              left:   [left - pad_left, 0].max,
-              top:    [top - pad_rest, 0].max,
-              width:  width + pad_left + pad_rest,
-              height: height + (pad_rest * 2),
+              left:   padded_left,
+              top:    padded_top,
+              width:  padded_right - padded_left,
+              height: height + (top - padded_top) + margin,
             }
           end
 

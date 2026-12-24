@@ -164,9 +164,16 @@ module Diderot
 
         def formatter = Formatter.new(configuration)
 
-        # @param []
         def throttle!(buffer: nil)
           sleep buffer || configuration[:exec_request_buffer]
+        end
+
+        def match_game_state?(desired_state, game)
+          game.game_log.status.to_sym == desired_state
+        end
+
+        def complete_game?
+          %i(complete closed).include?(game.game_log.status.to_sym)
         end
 
         def configuration
