@@ -17,6 +17,7 @@ module Diderot
                   game_log = provider.game_log_class.find_or_create_by(**game_log_attributes.except(*%w(id)))
                   game.update(game_log_id: game_log.id)
                 end
+
                 provider.throttle!
               end
             end

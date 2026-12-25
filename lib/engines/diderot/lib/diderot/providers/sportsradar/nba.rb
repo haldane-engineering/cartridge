@@ -32,7 +32,7 @@ module Diderot
         ).freeze
 
         DISTRIBUTION_CHANNELS = %i(youtube).index_with(&:itself)
-        PBP_STATES = %i(complete inprogress closed).index_with(&:itself)
+        PBP_STATES = %i(created complete inprogress closed).index_with(&:itself)
         HIGHLIGHTABLE_EVENT_TYPES = {
           holistic:   %w(twopointmade threepointmade technicalfoul block freethrowmade),
           fractional: %w(
@@ -49,8 +49,8 @@ module Diderot
           ),
         }.freeze
         EVENT_TYPES_DURATION = { holistic: 3, fractional: 3 }
-        # DISTRIBUTABLE_TEAMS = %w(Warriors Lakers Knicks 76ers Spurs Celtics)
-        DISTRIBUTABLE_TEAMS = %w(Warriors)
+        DISTRIBUTABLE_TEAMS = %w(Warriors Lakers Knicks 76ers Spurs Celtics)
+        # DISTRIBUTABLE_TEAMS = %w(Warriors)
 
         # rubocop:disable Style/ClassMethodsDefinitions,
         def self.league
@@ -97,6 +97,11 @@ module Diderot
           box_score_attributes = formatter.box_score_attributes_from_json(game_box_score)
           game_log_attributes.merge(box_score: box_score_attributes).except(*%w(id))
         end
+
+        Diderot::Routes::SourcePopulation::Processes::SerialEnrichment::GameLogs.spawn!(
+          [182],
+          ::Diderot::Providers::Sportsradar::Nba.new,
+        )
 
         def generate_highlight_fragments(fragment_class:, game_logs:, timestamps:)
           # preselect the events: the preselection should return a list of Fragment objects

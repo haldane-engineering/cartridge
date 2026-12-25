@@ -10,10 +10,11 @@ module Diderot
           include Diderot::Concerns::CommandTools::Python
           include ::CartridgeCore::Services::Concerns::Tracing
 
+          # delete all .DS_Store files before invokation
           # Diderot::Routes::HighlightComposition::Services::ReplayCompositionService.call(
-          # game: ::Diderot::Nba::Game.find(185),
-          # provider: ::Diderot::Providers::Sportsradar::Nba.new,
-          # composition: %i(holistic fractional)
+          #   game: ::Diderot::Nba::Game.find(182),
+          #   provider: ::Diderot::Providers::Sportsradar::Nba.new,
+          #   composition: %i(holistic fractional),
           # )
           def self.call(**kwargs) = new(**kwargs).call
 
@@ -34,7 +35,7 @@ module Diderot
               Rails.root.join("#{Digest::SHA256.hexdigest(@game.external_id)}/source")
               source_file = list_contained_files(Rails.root.join("#{Digest::SHA256.hexdigest(@game.external_id)}/source")).first
               chunks_dir = FileUtils.mkdir_p(Rails.root.join("#{dir_path}/fragments"))
-              game_logs = @provider.game_log_class.find_by(external_id: @game.external_id).raw_json
+              game_logs = game.game_log.raw_json
               extract_args = { source_path: source_file, game: @game, provider: @provider }
               ctx = ::Diderot::Routes::HighlightComposition::Services::GameFragmentExtractionService.new(**extract_args).call(cache_key_for(@game))
               return context.fail!(error: ctx.errors.first) unless ctx.success?
@@ -118,7 +119,7 @@ module Diderot
           end
 
           def cache_key_for(game)
-            ['---fragments', game.full_identifier, game.scheduled_at]
+            ['-fragments', game.full_identifier, game.scheduled_at]
           end
 
           class ReplayCompositionError < StandardError; end

@@ -26,6 +26,7 @@ module Diderot
               })
               logpoll_subprocess = -> { Processes::ContinuousEnrichment::GameLogs.spawn!(**log_polling_args) }
               stream_subprocess = -> { provider.replay_url_retriever.(:stream).call(game) }
+
               # block until the game is completed. The logpoll subprocess shuts down the pool, and we return to the caller
               @reconciler.concurrently_execute_with_reconciliation!([logpoll_subprocess, stream_subprocess], true)
             end
