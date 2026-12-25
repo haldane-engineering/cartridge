@@ -31,7 +31,6 @@ module Diderot
               raise FragmentExtractionError, err unless status.success?
 
               ctx = Diderot::Routes::HighlightComposition::Services::GameLogParser.call(game:, provider:)
-
               raise FragmentExtractionError, ctx.errors.first.to_s unless ctx.success?
 
               context.succeed(ctx.payload)
@@ -61,8 +60,8 @@ module Diderot
             matches = []
             MAX_PROBES.times do |index|
               seek = PROBE_START + (index * PROBE_STEP)
-              _, _, status = py_exec("ffmpeg -y -ss #{seek} -i '#{@source_path}' -frames:v 1 '#{probe_path}'")
-              raise FragmentExtractionError unless status.success? && File.exist?(probe_path)
+              _, err, status = py_exec("ffmpeg -y -ss #{seek} -i '#{@source_path}' -frames:v 1 '#{probe_path}'")
+              raise FragmentExtractionError, err unless status.success? && File.exist?(probe_path)
 
               box = detect_clock_box(probe_path)
               next unless box
