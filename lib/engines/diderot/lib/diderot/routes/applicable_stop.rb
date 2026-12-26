@@ -20,7 +20,7 @@ module Diderot
       end
 
       def previously_scheduled_date?
-        date_in_context < Time.zone.today
+        Time.zone.today > date_in_context
       end
 
       def available_game_ids

@@ -6,6 +6,7 @@ module Diderot
       module Stops
         class GameLogsRetrieval < ::Diderot::Routes::ApplicableStop
           GAME_RETRIEVAL_BUFFER = 5.seconds
+
           def call
             # before this stop is run -> it has to check that this is present in state
             # ensure that this is defined in the orchestration.yml, available game ids is populated

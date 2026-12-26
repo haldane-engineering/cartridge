@@ -32,7 +32,7 @@ module Diderot
         ).freeze
 
         DISTRIBUTION_CHANNELS = %i(youtube).index_with(&:itself)
-        PBP_STATES = %i(complete inprogress closed).index_with(&:itself)
+        PBP_STATES = %i(created complete inprogress closed).index_with(&:itself)
         HIGHLIGHTABLE_EVENT_TYPES = {
           holistic:   %w(twopointmade threepointmade technicalfoul block freethrowmade),
           fractional: %w(
@@ -49,8 +49,8 @@ module Diderot
           ),
         }.freeze
         EVENT_TYPES_DURATION = { holistic: 3, fractional: 3 }
-        # DISTRIBUTABLE_TEAMS = %w(Warriors Lakers Knicks 76ers Spurs Celtics)
-        DISTRIBUTABLE_TEAMS = %w(Warriors)
+        DISTRIBUTABLE_TEAMS = %w(Warriors Lakers Knicks 76ers Spurs Celtics)
+        # DISTRIBUTABLE_TEAMS = %w(Warriors)
 
         # rubocop:disable Style/ClassMethodsDefinitions,
         def self.league
@@ -123,6 +123,7 @@ module Diderot
               status: :success,
               id: SecureRandom.hex(8),
               real_video_time: time_fragment.real_video_time.to_i,
+              game_clock: event['clock'],
             )
           end
         end
