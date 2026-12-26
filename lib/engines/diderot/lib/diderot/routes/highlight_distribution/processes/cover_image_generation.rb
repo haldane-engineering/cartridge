@@ -11,7 +11,7 @@ module Diderot
           def self.spawn!(*args) = new.spawn!(*args)
 
           # Diderot::Routes::HighlightDistribution::Processes::CoverImageGeneration.spawn!(
-          #   ::Diderot::Nba::Game.find(182),
+          #   ::Diderot::Nba::Game.find(216),
           #   ::Diderot::Providers::Sportsradar::Nba.new
           # )
           # @param [NBA::Game] game

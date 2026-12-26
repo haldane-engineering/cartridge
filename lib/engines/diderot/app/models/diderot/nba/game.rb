@@ -10,7 +10,7 @@ module Diderot
       belongs_to :home_team, class_name: '::Diderot::Nba::Team'
       belongs_to :away_team, class_name: '::Diderot::Nba::Team'
       belongs_to :league, class_name: '::Diderot::Leagues::Nba'
-      belongs_to :game_log, class_name: '::Diderot::Nba::GameLog', dependent: :nullify
+      belongs_to :game_log, class_name: '::Diderot::Nba::GameLog', optional: true
 
       scope :unplayed, -> { where('scheduled_at >= NOW()').order(scheduled_at: :asc) }
     end

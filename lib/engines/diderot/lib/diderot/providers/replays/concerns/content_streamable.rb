@@ -131,7 +131,7 @@ module Diderot
           end
 
           def pause!
-            sleep 5
+            sleep 10
           end
 
           def teardown_browser!

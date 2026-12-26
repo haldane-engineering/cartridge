@@ -98,11 +98,6 @@ module Diderot
           game_log_attributes.merge(box_score: box_score_attributes).except(*%w(id))
         end
 
-        Diderot::Routes::SourcePopulation::Processes::SerialEnrichment::GameLogs.spawn!(
-          [182],
-          ::Diderot::Providers::Sportsradar::Nba.new,
-        )
-
         def generate_highlight_fragments(fragment_class:, game_logs:, timestamps:)
           # preselect the events: the preselection should return a list of Fragment objects
           # for nba highlights, I imagine we add a padding: 10 seconds after the previous event.
@@ -128,6 +123,7 @@ module Diderot
               status: :success,
               id: SecureRandom.hex(8),
               real_video_time: time_fragment.real_video_time.to_i,
+              game_clock: event['clock'],
             )
           end
         end

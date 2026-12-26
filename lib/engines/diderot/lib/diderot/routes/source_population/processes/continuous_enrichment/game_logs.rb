@@ -24,7 +24,8 @@ module Diderot
                 unless provider.match_game_state?(desired_state, game.reload)
                   upsert_game_log!(game, provider)
                     .tap(&->(log) { oncomplete.(log) })
-                  provider.throttle!(buffer: 2.minutes)
+
+                  provider.throttle!(buffer: 1.minute)
                 end
                 break
               end

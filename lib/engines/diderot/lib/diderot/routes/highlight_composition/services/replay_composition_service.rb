@@ -11,10 +11,12 @@ module Diderot
           include ::CartridgeCore::Services::Concerns::Tracing
 
           # delete all .DS_Store files before invokation
+          # find . -name ".DS_Store" -delete
+          #
           # Diderot::Routes::HighlightComposition::Services::ReplayCompositionService.call(
-          #   game: ::Diderot::Nba::Game.find(182),
+          #   game: ::Diderot::Nba::Game.find(216),
           #   provider: ::Diderot::Providers::Sportsradar::Nba.new,
-          #   composition: %i(holistic fractional),
+          #   composition: %i(holistic),
           # )
           def self.call(**kwargs) = new(**kwargs).call
 
@@ -31,12 +33,15 @@ module Diderot
               # dir_path here is the hashed id of the game - which serves as a store for all the files
               # during the composition process -> at this point the preceeding stop (source_population#game_replays_retriever)
               # should have populated it with the source file.
+
               dir_path = Digest::SHA256.hexdigest(@game.external_id)
               Rails.root.join("#{Digest::SHA256.hexdigest(@game.external_id)}/source")
               source_file = list_contained_files(Rails.root.join("#{Digest::SHA256.hexdigest(@game.external_id)}/source")).first
               chunks_dir = FileUtils.mkdir_p(Rails.root.join("#{dir_path}/fragments"))
               game_logs = game.game_log.raw_json
               extract_args = { source_path: source_file, game: @game, provider: @provider }
+              # require 'pry'
+              # binding.pry
               ctx = ::Diderot::Routes::HighlightComposition::Services::GameFragmentExtractionService.new(**extract_args).call(cache_key_for(@game))
               return context.fail!(error: ctx.errors.first) unless ctx.success?
 
@@ -47,7 +52,9 @@ module Diderot
               # but to make the highlights more fleshy, I imagine we want to change this. TODO: Add padding to start and end
               # each fragment
               highlight_generation_args = { fragment_class: Fragment, game_logs:, timestamps: ctx.payload }
+
               fragments = @provider.generate_highlight_fragments(**highlight_generation_args).select(&:success?)
+
               fragments = fragments.sort_by { [_1.period, _1.real_video_time] }
               fragments.each.with_index do |fragment, index|
                 trace!("extracting fragment: #{index + 1}/#{fragments.size} slug: #{fragment.slug}")
@@ -127,7 +134,7 @@ module Diderot
 
         # TODO: refactor to Entities::Fragment
         Fragment = Struct.new(
-          *%i(id description start stop output success period status event_type real_video_time),
+          *%i(id description start stop output success period status event_type real_video_time game_clock),
           keyword_init: true,
         ) do
           def set(**attributes)

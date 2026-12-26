@@ -9,14 +9,13 @@ module Diderot
 
           FRAGMENT_KEYS = %i(game_clock real_video_time)
           CLOCK_PATTERN = /\A(1[0-2]|\d):[0-5]\d\z/
-          PROBE_START = 1320 # always start at 20 minutes
+          PROBE_START = 1200 # always start at 20 minutes
           PROBE_STEP = 60 # increment by 2 miunutes in every loop
           MAX_PROBES = 180
           REQUIRED_MATCHES = 3
           POSITION_TOLERANCE = 40
           TEXT_LOCATION_INDEX = 11
-          NEIGHBOUR_GAP = 2
-          MAX_CLOCK_LENGTH = 5
+          BASE_CROP_PADDING = 6
 
           def initialize(source_path:, game:, provider:)
             @source_path = source_path
@@ -28,6 +27,7 @@ module Diderot
             safely_execute(rescue_from: [FragmentExtractionError]) do
               directory_path = Rails.root.join(Digest::SHA256.hexdigest(@game.external_id))
               _, err, status = generate_time_manifest!(directory_path)
+
               raise FragmentExtractionError, err unless status.success?
 
               ctx = Diderot::Routes::HighlightComposition::Services::GameLogParser.call(game:, provider:)
@@ -60,72 +60,46 @@ module Diderot
             matches = []
             MAX_PROBES.times do |index|
               seek = PROBE_START + (index * PROBE_STEP)
-              _, err, status = py_exec("ffmpeg -y -ss #{seek} -i '#{@source_path}' -frames:v 1 '#{probe_path}'")
-              raise FragmentExtractionError, err unless status.success? && File.exist?(probe_path)
+              _, _, status = py_exec("ffmpeg -y -ss #{seek} -i '#{@source_path}' -frames:v 1 '#{probe_path}'")
+              raise FragmentExtractionError unless status.success? && File.exist?(probe_path)
 
               box = detect_clock_box(probe_path)
               next unless box
 
               matches.select!(&->(match) { match_box_position?(match, box) })
               matches << box
-              return box if matches.size >= REQUIRED_MATCHES
+              return box if matches.size <= REQUIRED_MATCHES
             end
-
-            nil
           end
 
           def match_box_position?(match, box)
-            (match[:left] - box[:left]).abs <= POSITION_TOLERANCE &&
-              (match[:top] - box[:top]).abs <= POSITION_TOLERANCE
+            match[:left] - box[:left] <= POSITION_TOLERANCE && match[:top] - box[:top] <= POSITION_TOLERANCE
           end
 
           def detect_clock_box(probe_path)
             stdout, _, status = py_exec("tesseract '#{probe_path}' stdout --psm 11 tsv")
             return unless status.success?
 
+            row_entries = stdout.lines.drop(1).map(&->(line) { line.chomp.split("\t") })
             # columns: ...left(6) top(7) width(8) height(9) conf(10) text(11)
-            words = stdout.lines.drop(1).filter_map(&->(line) {
-              cols = line.chomp.split("\t")
-              text = cols[TEXT_LOCATION_INDEX]&.strip
-              next if text.blank? || cols[10].to_f.negative?
-
-              left, top, width, height = cols[6..9].map(&:to_i)
-              { left:, top:, width:, height:, text: }
+            row = row_entries.find(&->(cols) {
+              cols[TEXT_LOCATION_INDEX]&.match?(@provider.game_clock_attributes[:pattern])
             })
+            return unless row
 
-            clock = words.find(&->(word) { word[:text].match?(@provider.game_clock_attributes[:pattern]) })
-            return unless clock
-
-            neighbours = words.reject(&->(word) { word.equal?(clock) }).select(&->(word) { same_line?(clock, word) })
-            pad_clock_box(clock, neighbours:)
+            left, top, width, height = row[6..9].map(&:to_i)
+            pad_clock_box(left:, top:, width:, height:)
           end
 
-          def same_line?(clock, word)
-            overlap = [clock[:top] + clock[:height], word[:top] + word[:height]].min - [clock[:top], word[:top]].max
-            overlap >= clock[:height] * 0.5
-          end
-
-          def pad_clock_box(clock, neighbours:)
-            left, top, width, height, text = clock.values_at(*%i(left top width height text))
-            right = left + width
-            char_width = width.to_f / text.length
-            margin = (height * 0.25).round
-            pad_left = (([MAX_CLOCK_LENGTH - text.length, 0].max * char_width) + margin).round
-
-            left_limit = neighbours.select(&->(word) { word[:left] + word[:width] <= left })
-              .map(&->(word) { word[:left] + word[:width] + NEIGHBOUR_GAP }).max || 0
-            right_limit = neighbours.select(&->(word) { word[:left] >= right })
-              .map(&->(word) { word[:left] - NEIGHBOUR_GAP }).min
-
-            padded_left = [left - pad_left, left_limit, 0].max
-            padded_right = [right + margin, right_limit].compact.min
-            padded_top = [top - margin, 0].max
+          def pad_clock_box(left:, top:, width:, height:)
+            pad_left = (height * 2.2).round
+            pad_rest = (height * 0.25).round
 
             {
-              left:   padded_left,
-              top:    padded_top,
-              width:  padded_right - padded_left,
-              height: height + (top - padded_top) + margin,
+              left:   [left - pad_left, 0].max,
+              top:    [top - pad_rest, 0].max,
+              width:  width + pad_left + pad_rest,
+              height: height + (pad_rest * 2),
             }
           end
 
