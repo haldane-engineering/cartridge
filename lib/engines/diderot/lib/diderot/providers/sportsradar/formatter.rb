@@ -39,7 +39,7 @@ module Diderot
             home_team_id: internal_team_id_for(game_json.dig(*%w(home id))),
             away_team_id: internal_team_id_for(game_json.dig(*%w(away id))),
             league_id: ::Diderot::Leagues::Nba.league_id,
-            metadata: { special_context_title: 'Full Highlights' },
+            metadata: { special_context_title: 'FULL GAME HIGHLIGHTS' },
           )
         end
 

@@ -17,7 +17,6 @@ module Diderot
               Youtube.league_specific_keys.index_with(&->(key) {
                 game.league.metadata.fetch("distributions.youtube.#{key}", [])
               }).merge(
-                thumbnail_path: "#{game.assets_directory}/cover.jpg",
                 description:    game.description,
                 keywords:       [
                   *game.keywords,
@@ -36,6 +35,7 @@ module Diderot
                   params = Youtube.intersectional_parameters_for(game, provider).merge(
                     title: title_components(game:, fraction:, provider:).join(' '),
                     file_path: output_path_for(game, fraction, apply_sidechain_compression:),
+                    thumbnail_path: "#{game.assets_directory}/fractions/#{fraction}/thumb.png",
                   )
                   new(**params)
                 end
@@ -74,6 +74,7 @@ module Diderot
                 params = Youtube.intersectional_parameters_for(game, provider).merge(
                   file_path: output_path_for(game, **opts.slice(*%i(apply_sidechain_compression))),
                   title: title_components(game, provider),
+                  thumbnail_path: "#{game.assets_directory}/cover.jpg",
                 )
                 [new(**params)]
               end

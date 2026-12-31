@@ -34,7 +34,11 @@ module Diderot
                   output_directory = "#{group_directory}/dest"
                   FileUtils.mkdir_p(output_directory)
                   output_path = "#{output_directory}/#{game.full_identifier}.mp4"
+
                   _, err, status = py_exec("ffmpeg -f concat -safe 0 -i #{manifest_path} -map 0 -c copy '#{output_path}'")
+                  return err unless status.success?
+
+                  _, err, status = generate_fraction_thumbnail!(group_directory, output_path)
                   return err unless status.success?
 
                   apply_sidechain_compression!(output_path, output_directory) if apply_sidechain_compression?(options)
@@ -51,6 +55,12 @@ module Diderot
                 })
                 File.write(manifest_path, manifest_txt)
                 manifest_path
+              end
+
+              def generate_fraction_thumbnail!(directory, source)
+                seek = GameFragmentExtractionService::PROBE_START + GameFragmentExtractionService::PROBE_STEP
+                thumb_path = "#{directory}/thumb.png"
+                py_exec("ffmpeg -y -ss #{seek} -i '#{source}' -frames:v 1 '#{thumb_path}'")
               end
 
               def apply_sidechain_compression!(output_path, output_directory)

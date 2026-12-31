@@ -23,7 +23,7 @@ module Diderot
             @provider = provider
           end
 
-          cache def call(_cache_key)
+          def call(_cache_key)
             safely_execute(rescue_from: [FragmentExtractionError]) do
               directory_path = Rails.root.join(Digest::SHA256.hexdigest(@game.external_id))
               _, err, status = generate_time_manifest!(directory_path)
@@ -32,6 +32,7 @@ module Diderot
 
               ctx = Diderot::Routes::HighlightComposition::Services::GameLogParser.call(game:, provider:)
               raise FragmentExtractionError, ctx.errors.first.to_s unless ctx.success?
+              raise ReplayCompositionService::InsufficientFragmentsError if ctx.payload.size < ReplayCompositionService::MIN_FRAGMENTS_SIZE
 
               context.succeed(ctx.payload)
             end

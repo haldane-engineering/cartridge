@@ -24,8 +24,6 @@ module Nba
 
         def description
           @description ||= <<~STR.chomp
-            #{preamble_tags.join(", ")}
-
             Experimental workflow orchestration with Malleable shared-state.
             by https://haldaneengineering.com
 
