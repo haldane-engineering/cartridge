@@ -11,16 +11,17 @@ module Diderot
 
           def self.call(**kwargs) = new(**kwargs).call
 
-          def initialize(game:, provider:)
+          def initialize(game:, provider:, logfile:)
             @game = game
             @provider = provider
+            @log_file = logfile
             @fragments = []
           end
 
           def call
             safely_execute do
               directory_path = Rails.root.join(Digest::SHA256.hexdigest(@game.external_id))
-              File.readlines("#{directory_path}/ocr.log", chomp: true).each.with_index do |line|
+              File.readlines("#{directory_path}/#{@log_file}", chomp: true).each.with_index do |line|
                 if line.starts_with?(BEGIN_FRAGMENT_IDENTIFIER)
                   @fragment = assign_video_time!(line, GameLogFragment.new)
                 elsif line.starts_with?(GAME_CLOCK_IDENTIFIER)
@@ -95,9 +96,7 @@ module Diderot
           end
 
           def assign_game_clock!(line, fragment)
-            matches = line.match(/lavfi\.ocr\.text=(\d+:\d+|\d+\.\d+)/)
-            fragment.game_clock = line.split('=').last if matches.present?
-            fragment
+            raise NotImplementedError
           end
         end
       end

@@ -11,6 +11,7 @@ module Diderot
               extend ContextCacheable
 
               include Diderot::Concerns::CommandTools::Python
+              include ::CartridgeCore::Services::Concerns::Tracing
 
               FRAGMENT_KEYS = %i(game_clock real_video_time)
               CLOCK_PATTERN = /\A(1[0-2]|\d):[0-5]\d\z/
@@ -35,10 +36,15 @@ module Diderot
 
                   raise FragmentExtractionError, err unless status.success?
 
-                  ctx = Diderot::Routes::HighlightComposition::Services::GameLogParser.call(game:, provider:)
+                  parser_params = { game:, provider:, logfile: self.class::LOGFILE }
+                  parser_class = Diderot::Routes::HighlightComposition::Services::GameLogParser.new(**parser_params)
+                  parser_class.singleton_class.include(clock_assignment_mixin)
+                  ctx = parser_class.call
                   raise FragmentExtractionError, ctx.errors.first.to_s unless ctx.success?
 
                   composition_threshold = ReplayCompositionService::MIN_FRAGMENTS_SIZE
+                  trace!("fragments: #{ctx.payload.size}/#{composition_threshold}")
+
                   if ctx.payload.size < composition_threshold
                     return fail!(error: ReplayCompositionService::InsufficientFragmentsError.new("#{ctx.payload.size}/#{composition_threshold}"))
                   end
@@ -60,7 +66,7 @@ module Diderot
                   ffmpeg -i #{@source_path} -an -vf "fps=2,crop=#{width}:#{height}:#{left}:#{top},\
                   scale=iw*3:-1,format=gray,\
                   ocr=whitelist='0123456789\\:.',\
-                  metadata=print:key=lavfi.ocr.text:file='#{directory_path}/ocr.log'" -f null -
+                  metadata=print:key=lavfi.ocr.text:file='#{directory_path}/#{self.class::LOGFILE}'" -f null -
                 cmd
                 py_exec(execute_ocr_cmd)
               end

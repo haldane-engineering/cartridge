@@ -8,6 +8,7 @@ module Diderot
           include Concerns::GameFragmentExtraction::Executable
 
           BASE_CROP_PADDING = 6
+          LOGFILE = 'heuristic-ocr.log'
 
           private
 
@@ -57,6 +58,10 @@ module Diderot
               width:  width + pad_left + pad_rest,
               height: height + (pad_rest * 2),
             }
+          end
+
+          def clock_assignment_mixin
+            Concerns::GameFragmentExtraction::GameClockAssignment::Heuristic
           end
         end
       end

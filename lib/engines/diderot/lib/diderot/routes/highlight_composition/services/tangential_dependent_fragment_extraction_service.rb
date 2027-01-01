@@ -9,6 +9,7 @@ module Diderot
 
           NEIGHBOUR_GAP = 2
           MAX_CLOCK_LENGTH = 5
+          LOGFILE = 'tangential-ocr.log'
 
           private
 
@@ -84,6 +85,10 @@ module Diderot
               width:  padded_right - padded_left,
               height: height + (top - padded_top) + margin,
             }
+          end
+
+          def clock_assignment_mixin
+            Concerns::GameFragmentExtraction::GameClockAssignment::TangentialDependence
           end
         end
       end
