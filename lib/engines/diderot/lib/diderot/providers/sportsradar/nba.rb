@@ -48,8 +48,8 @@ module Diderot
             threepointmiss
           ),
         }.freeze
-        EVENT_TYPES_DURATION = { holistic: 4, fractional: 4 }
-        DISTRIBUTABLE_TEAMS = %w(Lakers Spurs Warriors Celtics Thunder Knicks 76ers)
+        EVENT_TYPES_DURATION = { holistic: 3, fractional: 3 }
+        DISTRIBUTABLE_TEAMS = %w(Lakers Spurs Warriors Celtics Thunder 76ers)
 
         # rubocop:disable Style/ClassMethodsDefinitions,
         def self.league

@@ -9,6 +9,9 @@ module Diderot
             class FractionalComposition < BaseService
               include Diderot::Concerns::CommandTools::Python
 
+              PROBE_START = 360
+              PROBE_STEP = 60
+
               def self.compose!(fragments, **opts) = new.compose!(fragments, **opts)
 
               # @param [Array<::ReplayCompositionService::Fragment>] fragments list of fragments for the video
@@ -58,7 +61,7 @@ module Diderot
               end
 
               def generate_fraction_thumbnail!(directory, source)
-                seek = GameFragmentExtractionService::PROBE_START + GameFragmentExtractionService::PROBE_STEP
+                seek = PROBE_START + PROBE_STEP
                 thumb_path = "#{directory}/thumb.png"
                 py_exec("ffmpeg -y -ss #{seek} -i '#{source}' -frames:v 1 '#{thumb_path}'")
               end

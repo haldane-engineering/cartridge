@@ -48,7 +48,7 @@ module Diderot
                   "#{fraction.ordinalize} #{provider.composition_attributes[:fraction_label]}:", # 1H, 4Q, 2Q e.t.c
                   game.participants.map(&:full_name).join(' vs '),
                   '|',
-                  provider.format_gametime.call(game.scheduled_at).strftime('%B %-d, %Y'),
+                  provider.format_gametime.(game.scheduled_at).strftime('%B %-d, %Y'),
                 ]
               end
 

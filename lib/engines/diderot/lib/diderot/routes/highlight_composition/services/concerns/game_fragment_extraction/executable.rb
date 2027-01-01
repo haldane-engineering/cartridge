@@ -42,13 +42,6 @@ module Diderot
                   ctx = parser_class.call
                   raise FragmentExtractionError, ctx.errors.first.to_s unless ctx.success?
 
-                  composition_threshold = ReplayCompositionService::MIN_FRAGMENTS_SIZE
-                  trace!("fragments: #{ctx.payload.size}/#{composition_threshold}")
-
-                  if ctx.payload.size < composition_threshold
-                    return fail!(error: ReplayCompositionService::InsufficientFragmentsError.new("#{ctx.payload.size}/#{composition_threshold}"))
-                  end
-
                   context.succeed(ctx.payload)
                 end
               end
