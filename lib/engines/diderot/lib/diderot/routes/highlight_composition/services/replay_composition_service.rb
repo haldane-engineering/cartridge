@@ -10,7 +10,7 @@ module Diderot
           include Diderot::Concerns::CommandTools::Python
           include ::CartridgeCore::Services::Concerns::Tracing
 
-          MIN_FRAGMENTS_SIZE = 70
+          MIN_FRAGMENTS_SIZE = 100
 
           # delete all .DS_Store files before invokation
           # find . -name ".DS_Store" -delete
@@ -18,7 +18,7 @@ module Diderot
           # Diderot::Routes::HighlightComposition::Services::ReplayCompositionService.call(
           #   game: ::Diderot::Nba::Game.find(246),
           #   provider: ::Diderot::Providers::Sportsradar::Nba.new,
-          #   composition: %i(holistic),
+          #   composition: %i(holistic fractional),
           # )
           def self.call(**kwargs) = new(**kwargs).call
 
@@ -40,27 +40,30 @@ module Diderot
               source_file = list_contained_files(Rails.root.join("#{Digest::SHA256.hexdigest(@game.external_id)}/source")).first
               chunks_dir = FileUtils.mkdir_p(Rails.root.join("#{dir_path}/fragments"))
               game_logs = game.game_log.raw_json
-              extract_args = { source_path: source_file, game: @game, provider: @provider }
-              ctx = ::Diderot::Routes::HighlightComposition::Services::HeuristicFragmentExtractionService.new(**extract_args)
-                .call(cache_key_for(@game))
-
-              if ctx.failed? && ctx.errors.any? { _1.is_a?(InsufficientFragmentsError) }
-                # raises an InsufficientFragmentsError instead of returning - rescued with safe execution.
-                ctx = Diderot::Routes::HighlightComposition::Services::TangentialDependentFragmentExtractionService.new(**extract_args)
-                  .call(cache_key_for(@game, pkey: '-tg-fragments'))
-              end
-
               # preselect the events: the preselection should return a list of Fragment objects
               # for nba highlights, I imagine we add a padding: 10 seconds after the previous event.
               # and 5 seconds into the next. These numbers should be configurable.
               # The current implementation naively adds 5 seconds pre and 3 seconds post event, which might work for now
               # but to make the highlights more fleshy, I imagine we want to change this. TODO: Add padding to start and end
               # each fragment
-              highlight_generation_args = { fragment_class: Fragment, game_logs:, timestamps: ctx.payload }
+              extract_args = { source_path: source_file, game: @game, provider: @provider }
+              extractor = ::Diderot::Routes::HighlightComposition::Services::HeuristicFragmentExtractionService
+              extract_fragments = ->(cache_key) {
+                extractor_ctx = extractor.new(**extract_args).call(cache_key)
+                highlight_generation_args = { fragment_class: Fragment, game_logs:, timestamps: extractor_ctx.payload }
+                @fragments = @provider.generate_highlight_fragments(**highlight_generation_args).select(&:success?)
+                trace!("--#{extractor} fragments: #{@fragments.size}/#{MIN_FRAGMENTS_SIZE} ")
+              }
 
-              fragments = @provider.generate_highlight_fragments(**highlight_generation_args).select(&:success?)
+              extract_fragments.(cache_key_for(@game))
+              if @fragments.size < MIN_FRAGMENTS_SIZE
+                extractor = ::Diderot::Routes::HighlightComposition::Services::TangentialDependentFragmentExtractionService
+                extract_fragments.(cache_key_for(@game, pkey: '-tg-fragments'))
+                raise InsufficientFragmentsError if @fragments.size < MIN_FRAGMENTS_SIZE
+              end
+
               # Sort first by period then by the video time. critically addresses inordinate events in playbyplay.
-              fragments = fragments.sort_by { [_1.period, _1.real_video_time] }
+              fragments = @fragments.sort_by { [_1.period, _1.real_video_time] }
               fragments.each.with_index do |fragment, index|
                 trace!("extracting fragment: #{index + 1}/#{fragments.size} slug: #{fragment.slug}")
                 cmd = <<~cmd
@@ -85,6 +88,7 @@ module Diderot
                 applicable_fragments = @provider.apply_composition_filter!(fragments, context: composition_type)
                 __send__(:"execute_#{composition_type}_composition!", applicable_fragments, **composition_args)
               end
+
               context.succeed(@game.id)
             end
           end

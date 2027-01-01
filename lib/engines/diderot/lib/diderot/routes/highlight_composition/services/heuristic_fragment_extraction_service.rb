@@ -61,7 +61,10 @@ module Diderot
           end
 
           def clock_assignment_mixin
-            Concerns::GameFragmentExtraction::GameClockAssignment::Heuristic
+            # Statistical significance between heuristc clock assignment and tangential neccesitates this coercion.
+            # We naturally should use the heuristic mixin here, but I compared 15k extracted events to 805
+            # using the same logfile.
+            Concerns::GameFragmentExtraction::GameClockAssignment::TangentialDependence
           end
         end
       end
