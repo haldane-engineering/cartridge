@@ -5,56 +5,12 @@ module Diderot
     module HighlightComposition
       module Services
         class TangentialDependentFragmentExtractionService < BaseService
-          include Diderot::Concerns::CommandTools::Python
+          include Concerns::GameFragmentExtraction::Executable
 
-          FRAGMENT_KEYS = %i(game_clock real_video_time)
-          CLOCK_PATTERN = /\A(1[0-2]|\d):[0-5]\d\z/
-          PROBE_START = 1320 # always start at 20 minutes
-          PROBE_STEP = 60 # increment by 2 miunutes in every loop
-          MAX_PROBES = 180
-          REQUIRED_MATCHES = 3
-          POSITION_TOLERANCE = 40
-          TEXT_LOCATION_INDEX = 11
           NEIGHBOUR_GAP = 2
           MAX_CLOCK_LENGTH = 5
 
-          def initialize(source_path:, game:, provider:)
-            @source_path = source_path
-            @game = game
-            @provider = provider
-          end
-
-          cache def call(_cache_key)
-            safely_execute(rescue_from: [FragmentExtractionError]) do
-              directory_path = Rails.root.join(Digest::SHA256.hexdigest(@game.external_id))
-              _, err, status = generate_time_manifest!(directory_path)
-              raise FragmentExtractionError, err unless status.success?
-
-              ctx = Diderot::Routes::HighlightComposition::Services::GameLogParser.call(game:, provider:)
-              raise FragmentExtractionError, ctx.errors.first.to_s unless ctx.success?
-              raise ReplayCompositionService::InsufficientFragmentsError if ctx.payload.size < ReplayCompositionService::MIN_FRAGMENTS_SIZE
-
-              context.succeed(ctx.payload)
-            end
-          end
-
           private
-
-          attr_reader :source_path, :game, :provider
-
-          def generate_time_manifest!(directory_path)
-            game_clock_bound_box = locate_game_clock!(directory_path)
-            raise FragmentExtractionError unless game_clock_bound_box
-
-            left, top, width, height = game_clock_bound_box.values_at(*%i(left top width height))
-            execute_ocr_cmd = <<~cmd
-              ffmpeg -i #{@source_path} -an -vf "fps=2,crop=#{width}:#{height}:#{left}:#{top},\
-              scale=iw*3:-1,format=gray,\
-              ocr=whitelist='0123456789\\:.',\
-              metadata=print:key=lavfi.ocr.text:file='#{directory_path}/ocr.log'" -f null -
-            cmd
-            py_exec(execute_ocr_cmd)
-          end
 
           def locate_game_clock!(directory_path)
             probe_path = "#{directory_path}/probe.png"
@@ -129,8 +85,6 @@ module Diderot
               height: height + (top - padded_top) + margin,
             }
           end
-
-          class FragmentExtractionError < ArgumentError; end
         end
       end
     end

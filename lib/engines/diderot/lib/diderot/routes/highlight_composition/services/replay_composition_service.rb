@@ -10,11 +10,13 @@ module Diderot
           include Diderot::Concerns::CommandTools::Python
           include ::CartridgeCore::Services::Concerns::Tracing
 
+          MIN_FRAGMENTS_SIZE = 70
+
           # delete all .DS_Store files before invokation
           # find . -name ".DS_Store" -delete
           #
           # Diderot::Routes::HighlightComposition::Services::ReplayCompositionService.call(
-          #   game: ::Diderot::Nba::Game.find(216),
+          #   game: ::Diderot::Nba::Game.find(246),
           #   provider: ::Diderot::Providers::Sportsradar::Nba.new,
           #   composition: %i(holistic),
           # )
@@ -29,21 +31,24 @@ module Diderot
           end
 
           def call
-            safely_execute(rescue_from: [ReplayCompositionError]) do
+            safely_execute(rescue_from: [ReplayCompositionError, InsufficientFragmentsError]) do
               # dir_path here is the hashed id of the game - which serves as a store for all the files
               # during the composition process -> at this point the preceeding stop (source_population#game_replays_retriever)
               # should have populated it with the source file.
-
               dir_path = Digest::SHA256.hexdigest(@game.external_id)
               Rails.root.join("#{Digest::SHA256.hexdigest(@game.external_id)}/source")
               source_file = list_contained_files(Rails.root.join("#{Digest::SHA256.hexdigest(@game.external_id)}/source")).first
               chunks_dir = FileUtils.mkdir_p(Rails.root.join("#{dir_path}/fragments"))
               game_logs = game.game_log.raw_json
               extract_args = { source_path: source_file, game: @game, provider: @provider }
-              # require 'pry'
-              # binding.pry
-              ctx = ::Diderot::Routes::HighlightComposition::Services::GameFragmentExtractionService.new(**extract_args).call(cache_key_for(@game))
-              return context.fail!(error: ctx.errors.first) unless ctx.success?
+              ctx = ::Diderot::Routes::HighlightComposition::Services::HeuristicFragmentExtractionService.new(**extract_args)
+                .call(cache_key_for(@game))
+
+              if ctx.failed? && ctx.errors.any? { _1.is_a?(InsufficientFragmentsError) }
+                # raises an InsufficientFragmentsError instead of returning - rescued with safe execution.
+                ctx = Diderot::Routes::HighlightComposition::Services::TangentialDependentFragmentExtractionService.new(**extract_args)
+                  .call(cache_key_for(@game, pkey: '-tg-fragments'))
+              end
 
               # preselect the events: the preselection should return a list of Fragment objects
               # for nba highlights, I imagine we add a padding: 10 seconds after the previous event.
@@ -54,7 +59,7 @@ module Diderot
               highlight_generation_args = { fragment_class: Fragment, game_logs:, timestamps: ctx.payload }
 
               fragments = @provider.generate_highlight_fragments(**highlight_generation_args).select(&:success?)
-
+              # Sort first by period then by the video time. critically addresses inordinate events in playbyplay.
               fragments = fragments.sort_by { [_1.period, _1.real_video_time] }
               fragments.each.with_index do |fragment, index|
                 trace!("extracting fragment: #{index + 1}/#{fragments.size} slug: #{fragment.slug}")
@@ -125,11 +130,12 @@ module Diderot
             )
           end
 
-          def cache_key_for(game)
-            ['-fragments', game.full_identifier, game.scheduled_at]
+          def cache_key_for(game, pkey: '-fragments')
+            [pkey, game.full_identifier, game.scheduled_at]
           end
 
           class ReplayCompositionError < StandardError; end
+          class InsufficientFragmentsError < ArgumentError; end
         end
 
         # TODO: refactor to Entities::Fragment
