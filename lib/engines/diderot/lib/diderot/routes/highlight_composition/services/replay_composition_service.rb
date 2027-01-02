@@ -28,6 +28,7 @@ module Diderot
             @game = game
             @provider = provider
             @opts = opts
+            @fragments = []
           end
 
           def call
@@ -48,11 +49,14 @@ module Diderot
               # each fragment
               extract_args = { source_path: source_file, game: @game, provider: @provider }
               extractor = ::Diderot::Routes::HighlightComposition::Services::HeuristicFragmentExtractionService
+
               extract_fragments = ->(cache_key) {
                 extractor_ctx = extractor.new(**extract_args).call(cache_key)
-                highlight_generation_args = { fragment_class: Fragment, game_logs:, timestamps: extractor_ctx.payload }
-                @fragments = @provider.generate_highlight_fragments(**highlight_generation_args).select(&:success?)
-                trace!("--#{extractor} fragments: #{@fragments.size}/#{MIN_FRAGMENTS_SIZE} ")
+                if extractor_ctx.success?
+                  generation_args = { fragment_class: Fragment, game_logs:, timestamps: extractor_ctx.payload }
+                  @fragments = @provider.generate_highlight_fragments(**generation_args).select(&:success?)
+                  trace!("--#{extractor} fragments: #{@fragments.size}/#{MIN_FRAGMENTS_SIZE} ")
+                end
               }
 
               extract_fragments.(cache_key_for(@game))
