@@ -21,6 +21,7 @@ module Diderot
           def call
             safely_execute do
               directory_path = Rails.root.join(Digest::SHA256.hexdigest(@game.external_id))
+
               File.readlines("#{directory_path}/#{@log_file}", chomp: true).each.with_index do |line|
                 if line.starts_with?(BEGIN_FRAGMENT_IDENTIFIER)
                   @fragment = assign_video_time!(line, GameLogFragment.new)
@@ -29,7 +30,11 @@ module Diderot
                   @fragments.push(fragment) if fragment.complete?
                 end
               end
-              context.succeed(group_fragments_using_provider!(@fragments))
+
+              grouped_fragments = group_fragments_using_provider!(@fragments)
+              return context.fail!(error: LogExtractionError.new) if grouped_fragments.empty?
+
+              context.succeed(grouped_fragments)
             end
           end
 
@@ -55,6 +60,8 @@ module Diderot
             usable_fragments = fragments.select(&->(fragment) {
               game_clock_distribution.include?(fragment.game_clock)
             })
+            return usable_fragments if usable_fragments.empty?
+
             usable_fragments.each_slice((usable_fragments.size / slice_count).to_i).to_a
           end
 
@@ -99,6 +106,8 @@ module Diderot
             raise NotImplementedError
           end
         end
+
+        class LogExtractionError < ArgumentError; end
       end
     end
   end
