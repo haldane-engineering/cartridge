@@ -11,8 +11,8 @@ module Diderot
           def self.spawn!(*args) = new.spawn!(*args)
 
           # Diderot::Routes::HighlightDistribution::Processes::CoverImageGeneration.spawn!(
-          #   ::Diderot::Nba::Game.find(216),
-          #   ::Diderot::Providers::Sportsradar::Nba.new
+          #   ::Diderot::Nba::Game.find(246),
+          #   ::Diderot::Providers::Sportsradar::Nba.new,
           # )
           # @param [NBA::Game] game
           # @param [Providers::Provider]
@@ -85,7 +85,7 @@ module Diderot
                 destination:             @game.assets_directory,
                 league_image_base64:     @game.league.logo_base64,
                 background_image_base64: bg_base64,
-                game_scheduled_at:       @game.scheduled_at.strftime('%B %d, %Y').upcase,
+                game_scheduled_at:       @provider.format_gametime.(@game.scheduled_at).strftime('%B %d, %Y').upcase,
               }
             end
           end
